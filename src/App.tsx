@@ -144,18 +144,20 @@ function App() {
   async function saveRecord() {
     if (!db || !user || !albumTitle.trim() || !artist.trim() || !owner.trim()) return
     setSavingRecord(true); setRecordMessage('')
+    const recordData = {
+      albumTitle: albumTitle.trim(), artist: artist.trim(), year, workType, genre: genre.trim(),
+      label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), pressingYear,
+      vinylFormat, discCount, vinylColor: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(),
+      specialFeatures: specialFeatures.trim(), barcode, owner: owner.trim(), acquisitionDate, price: price.trim(),
+      source: source.trim(), notes: notes.trim(), updatedAt: serverTimestamp(), updatedBy: user.uid,
+    }
     try {
-      const recordData = {
-        albumTitle: albumTitle.trim(), artist: artist.trim(), year, workType, genre: genre.trim(),
-        label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), pressingYear,
-        vinylFormat, discCount, vinylColor: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(),
-        specialFeatures: specialFeatures.trim(), barcode, owner: owner.trim(), acquisitionDate, price: price.trim(),
-        source: source.trim(), notes: notes.trim(), createdAt: serverTimestamp(), createdBy: user.uid,
-      })
-      setAddOpen(false)
+      if (editingId) await updateDoc(doc(db, 'records', editingId), recordData)
+      else await addDoc(collection(db, 'records'), { ...recordData, createdAt: serverTimestamp(), createdBy: user.uid })
+      setAddOpen(false); setEditingId(null)
       setAlbumTitle(''); setArtist(''); setYear(''); setGenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
-      setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes(''); setEditingId(null)
+      setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes('')
       setWorkType('Album'); setVinylFormat('33 tours'); setDiscCount('1'); setVinylColor('Noir'); setLimitedEdition(false)
     } catch { setRecordMessage('Enregistrement impossible. Vérifie les règles Firestore et ta connexion.') }
     finally { setSavingRecord(false) }
@@ -187,7 +189,7 @@ function App() {
       <section className="collection-section" id="collection">
         <div className="dashboard-heading">
           <div><p className="eyebrow">{user ? 'ACCÈS PRIVÉ' : 'UNE PASSION PARTAGÉE POUR LA MUSIQUE'}</p><h1>La collection</h1><p className="dashboard-intro">Tous vos vinyles réunis dans un même sanctuaire.</p></div>
-          <div className="collection-count"><strong>00</strong><span>DISQUES</span></div>
+          <div className="collection-count"><strong>{records.length.toString().padStart(2, "0")}</strong><span>DISQUES</span></div>
         </div>
         {!firebaseConfigured && <div className="setup-notice"><Shield size={18}/><div><strong>Application en préparation</strong><p>La connexion Firebase sera activée après configuration du projet.</p></div></div>}
         <div className="collection-overview">
