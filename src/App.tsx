@@ -7,7 +7,7 @@ type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
 type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
 type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
-type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number }
+type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number; replaceUrl?: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
@@ -286,6 +286,17 @@ function App() {
     reader.readAsDataURL(first)
   }
 
+  async function editRecordPhoto(kind: PhotoKind, url: string) {
+    try {
+      const response = await fetch(url)
+      const blob = await response.blob()
+      const file = new File([blob], 'photo-a-recadrer.jpg', { type: blob.type || 'image/jpeg' })
+      setCropDraft({ kind, files: [file], index: 0, imageUrl: url, zoom: 1, offsetX: 0, offsetY: 0, rotation: 0, replaceUrl: url })
+    } catch {
+      setPhotoMessage('Impossible d’ouvrir cette photo pour la modifier.')
+    }
+  }
+
   async function acceptPhotoCrop() {
     if (!cropDraft) return
     const draft = cropDraft
@@ -320,7 +331,11 @@ function App() {
       if (dataUrl.length > PHOTO_LIMIT) throw new Error('Cette photo reste trop volumineuse après compression.')
       setPhotos(current => {
         const next = { ...current }
-        if (draft.kind === 'labels' || draft.kind === 'additional') next[draft.kind] = [...(current[draft.kind] || []), dataUrl]
+        if (draft.replaceUrl) {
+          if (draft.kind === 'labels' || draft.kind === 'additional') next[draft.kind] = (current[draft.kind] || []).map(item => item === draft.replaceUrl ? dataUrl : item)
+          else next[draft.kind] = dataUrl
+          if (current.cover === draft.replaceUrl) next.cover = dataUrl
+        } else if (draft.kind === 'labels' || draft.kind === 'additional') next[draft.kind] = [...(current[draft.kind] || []), dataUrl]
         else next[draft.kind] = dataUrl
         if (!next.cover) next.cover = dataUrl
         return next
@@ -688,12 +703,12 @@ function App() {
                     ['disc','Disque',photos.disc],
                   ] as const).map(([kind,label,url]) => <div className="photo-slot" key={kind}>
                     <strong>{label}</strong>
-                    {url && <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★ Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Supprimer</button></div></div>}<div className="photo-source-actions"><label className="photo-pick">{url?'Remplacer':'Choisir dans les photos'}<input type="file" accept="image/*" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label><label className="photo-pick photo-camera-pick">Prendre une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label></div>
+                    {url && <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★ Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>void editRecordPhoto(kind,url)}>Modifier / rogner</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Supprimer</button></div></div>}<div className="photo-source-actions"><label className="photo-pick">{url?'Remplacer':'Choisir dans les photos'}<input type="file" accept="image/*" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label><label className="photo-pick photo-camera-pick">Prendre une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label></div>
                   </div>)}
                   {(['labels','additional'] as const).map(kind => <div className="photo-slot" key={kind}>
                     <strong>{kind==='labels'?'Étiquettes':'Photos supplémentaires'}</strong>
                     <div className="photo-source-actions"><label className="photo-pick">Choisir dans les photos<input type="file" accept="image/*" multiple disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label><label className="photo-pick photo-camera-pick">Prendre une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label></div>
-                    <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
+                    <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>void editRecordPhoto(kind,url)} aria-label="Modifier la photo">✎</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
                   </div>)}
                 </div>
                 {photoUploading && <p className="photo-status">Téléversement en cours…</p>}
