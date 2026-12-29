@@ -182,6 +182,7 @@ function App() {
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [artistInitial, setArtistInitial] = useState('Tous')
   const [groupByAlbum, setGroupByAlbum] = useState(false)
+  const [timeMachineDecade, setTimeMachineDecade] = useState('1980')
   const [csvImportMessage, setCsvImportMessage] = useState('')
   const csvInputRef = useRef<HTMLInputElement>(null)
   const [favorites, setFavorites] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('trs-favorites') || '[]') as string[] } catch { return [] } })
@@ -686,6 +687,11 @@ function App() {
   })
 
   const groupedAlbums = Array.from(new Map(filteredRecords.map(record => [record.albumId || stableId(`${record.artist}|${record.albumTitle}`), record])).values())
+  const timeMachineDecades = ['1960', '1970', '1980', '1990', '2000', '2010', '2020']
+  const timeMachineRecords = Array.from(new Map(records.filter(record => {
+    const releaseYear = Number(record.year)
+    return Number.isFinite(releaseYear) && releaseYear >= Number(timeMachineDecade) && releaseYear < Number(timeMachineDecade) + 10
+  }).map(record => [record.albumId || stableId(`${record.artist}|${record.albumTitle}`), record])).values()).sort((a,b) => Number(a.year)-Number(b.year) || a.artist.localeCompare(b.artist, 'fr')).slice(0, 8)
 
   let browseOptions: string[] = []
   if (browseMode === 'artist') {
@@ -816,6 +822,22 @@ function App() {
           <article className="overview-card"><CalendarDays size={27}/><strong>{new Set(records.map(r => r.genre).filter(Boolean)).size}</strong><span>GENRES</span></article>
           {user && <article className="overview-card"><strong>{records.reduce((sum,r)=>sum+(Number(String(r.price).replace(',','.'))||0),0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})}</strong><span>VALEUR D’ACHAT SAISIE</span></article>}
         </div>
+        <section className="time-machine" aria-labelledby="time-machine-title">
+          <div className="time-machine-topline"><span>CHRONO-ARCHIVES · SECTEUR  OUTATIME</span><span className="time-machine-status"><i/> SYSTÈME PRÊT</span></div>
+          <div className="time-machine-heading">
+            <div><p className="eyebrow">UN VOYAGE À TRAVERS LES DÉCENNIES</p><h2 id="time-machine-title">TIME <em>MACHINE</em></h2><p>Rebranchez le convecteur temporel. Choisissez une décennie et redécouvrez les albums qui ont marqué leur époque.</p></div>
+            <div className="time-machine-display" aria-label={`Décennie sélectionnée : ${timeMachineDecade}`}><span>DESTINATION TEMPORELLE</span><strong>{timeMachineDecade}</strong><small>ANNÉE DE PARUTION</small></div>
+          </div>
+          <div className="time-machine-timeline" role="group" aria-label="Choisir une décennie">
+            {timeMachineDecades.map((decade,index)=><button type="button" key={decade} className={timeMachineDecade===decade?'active':''} onClick={()=>setTimeMachineDecade(decade)}><span>{String(index+1).padStart(2,'0')}</span>{decade}<small>—</small></button>)}
+          </div>
+          <div className="time-machine-results">
+            <div className="time-machine-results-heading"><span>ARCHIVES RETROUVÉES</span><span>{timeMachineRecords.length} ŒUVRE{timeMachineRecords.length>1?'S':''}</span></div>
+            {timeMachineRecords.length ? <div className="time-machine-albums">{timeMachineRecords.map(record=><button type="button" className="time-machine-album" key={record.albumId||record.id} onClick={()=>showRecordDetails(record)}><span className="time-machine-cover">{record.photos?.cover||record.photos?.front?<img src={record.photos.cover||record.photos.front} alt="" loading="lazy"/>:<Disc3 size={34}/>}</span><span className="time-machine-album-info"><strong>{record.albumTitle}</strong><small>{record.artist}</small><b>{record.year}</b></span><span className="time-machine-open">↗</span></button>)}</div> : <p className="time-machine-empty">Aucune archive de cette décennie pour le moment. Essayez une autre destination temporelle.</p>}
+          </div>
+          <div className="time-machine-bottomline"><span>88 MPH · DESTINATION : {timeMachineDecade}–{Number(timeMachineDecade)+9}</span><span>THE RECORD SANCTUARY TEMPORAL DIVISION</span></div>
+        </section>
+
         <div className="collection-toolbar collection-controls">
           <label className="collection-filter owner-select"><Disc3 size={21}/><div><span className="filter-label">PROPRIÉTAIRE</span><select value={ownerFilter} onChange={e=>setOwnerFilter(e.target.value)}><option value="Tous">Toute la collection</option>{Array.from(new Set(records.map(r=>r.owner).filter(Boolean))).sort((x,y)=>x.localeCompare(y,'fr')).map(name=><option key={name} value={name}>{name}</option>)}</select></div><ChevronDown size={19}/></label>
           <label className="collection-search"><Search size={18}/><input aria-label="Rechercher un disque" placeholder="Album, artiste, label, code-barres…" value={searchText} onChange={e=>setSearchText(e.target.value)}/></label>
