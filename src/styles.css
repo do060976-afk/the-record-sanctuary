@@ -667,3 +667,16 @@
 .crop-selection-frame:after{inset:0 33.333%;border:0;border-left:1px solid rgba(255,255,255,.55);border-right:1px solid rgba(255,255,255,.55)}
 .crop-selection-frame span{position:absolute;left:5px;top:5px;padding:3px 6px;background:#1a1021d9;color:#f4d8a8;font-size:9px;letter-spacing:.08em;white-space:nowrap}
 .crop-instruction,.crop-selection-help{font-size:12px;line-height:1.5;color:var(--muted,#a99aab);margin:7px 0}
+
+
+/* Recherche d'éditions par code-barres */
+.barcode-lookup-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.barcode-lookup-actions>span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#a99aab)}
+.musicbrainz-results{display:grid;gap:7px;margin-top:12px;padding:12px;border:1px solid rgba(202,164,103,.28);background:rgba(20,13,25,.72)}
+.musicbrainz-results>strong{font-size:10px;letter-spacing:.14em;color:#d9b77d}
+.musicbrainz-results>button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 12px;text-align:left;color:var(--text,#eee);background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);cursor:pointer}
+.musicbrainz-results>button:hover{border-color:rgba(217,183,125,.65);background:rgba(217,183,125,.08)}
+.musicbrainz-results>button span{display:grid;gap:4px;min-width:0}
+.musicbrainz-results>button b{font-size:13px;font-weight:600}
+.musicbrainz-results>button small{font-size:11px;line-height:1.45;color:var(--muted,#a99aab)}
+@media(max-width:600px){.barcode-lookup-actions{align-items:flex-start}.barcode-lookup-actions .secondary-button{width:100%}.musicbrainz-results{padding:9px}.musicbrainz-results>button{padding:10px}}
