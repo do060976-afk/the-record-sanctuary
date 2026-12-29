@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield } from 'lucide-react'
+import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Search, LibraryBig } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, adminEmail, firebaseConfigured } from './firebase'
 
@@ -44,12 +44,21 @@ function App() {
   return (
     <main className="app-shell">
       <section className="cover" aria-label="The Record Sanctuary">
-        <img className="cover-art" src="./record-sanctuary-hero.webp" alt="The Record Sanctuary — une cathédrale gothique violette, son clergé et les archives de vinyles" />
-        <div className="cover-hotspots">
-          <button className="hotspot collection-hotspot" onClick={goToCollection} aria-label="La collection" />
-          <button className="hotspot search-hotspot" onClick={goToCollection} aria-label="Recherche" />
-          <button className="hotspot admin-hotspot" onClick={() => setLoginOpen(true)} aria-label="Administration" />
-          <button className="hotspot explore-hotspot" onClick={goToCollection} aria-label="Explorer la collection" />
+        <img className="cover-art" src="./record-sanctuary-hero.webp" alt="" aria-hidden="true" />
+        <div className="cover-overlay">
+          <nav className="hero-nav" aria-label="Navigation principale">
+            <button onClick={goToCollection}><LibraryBig size={16} /><span>La collection</span></button>
+            <button onClick={goToCollection}><Search size={16} /><span>Recherche</span></button>
+            {user ? (
+              <button onClick={handleLogout}><LogOut size={16} /><span>Déconnexion</span></button>
+            ) : (
+              <button className="hero-admin" onClick={() => { setLoginOpen(true); setError('') }}><LockKeyhole size={15} /><span>Administration</span></button>
+            )}
+          </nav>
+          <button className="hero-explore" onClick={goToCollection}>
+            <Disc3 size={18} /><span>Explorer la collection</span>
+          </button>
+          <p className="hero-caption">COLLECT · PRESERVE · LISTEN</p>
         </div>
       </section>
 
