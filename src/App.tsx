@@ -226,6 +226,7 @@ function App() {
         <div className="collection-toolbar collection-controls">
           <label className="collection-filter owner-select"><Disc3 size={21}/><div><span className="filter-label">PROPRIÉTAIRE</span><select value={ownerFilter} onChange={e=>setOwnerFilter(e.target.value)}><option value="Tous">Toute la collection</option>{Array.from(new Set(records.map(r=>r.owner).filter(Boolean))).sort((x,y)=>x.localeCompare(y,'fr')).map(name=><option key={name} value={name}>{name}</option>)}</select></div><ChevronDown size={19}/></label>
           <label className="collection-search"><Search size={18}/><input aria-label="Rechercher un disque" placeholder="Album, artiste, label, code-barres…" value={searchText} onChange={e=>setSearchText(e.target.value)}/></label>
+          {user && <button className="backup-button" onClick={exportCollection}><Download size={16}/> Sauvegarder la collection</button>}
         </div>
         <div className="section-subheading"><div><p className="eyebrow">VOS VINYLES</p><h2>Les disques</h2></div><span className="result-count">{filteredRecords.length} résultat{filteredRecords.length>1?'s':''}</span></div>
         {recordsLoading ? <div className="empty-library"><p>Chargement de la collection…</p></div> : recordsError ? <div className="setup-notice"><Shield size={18}/><p>{recordsError}</p></div> : records.length===0 ? <div className="empty-library">
