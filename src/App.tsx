@@ -579,12 +579,57 @@ function App() {
   useEffect(() => { localStorage.setItem('trs-favorites', JSON.stringify(favorites)) }, [favorites])
   const toggleFavorite = (id: string) => setFavorites(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
   const exportCsv = () => {
-    const headers = ['Artiste','Album','Année de sortie','Genre','Sous-genre','Label','Référence catalogue','Pays','Année pressage','Code-barres','Format','Couleur','Propriétaire','Date acquisition','Prix','Provenance']
-    const rows = filteredRecords.map(r => [r.artist,r.albumTitle,r.year,r.genre,r.subgenre,r.label,r.catalogNumber,r.country,r.pressingYear,r.barcode,r.vinylFormat,r.vinylColor,r.owner,r.acquisitionDate,r.price,r.source])
+    const headers = ['Artiste','Album','Année de sortie','Type','Genre','Sous-genre','Autres artistes','Notes album','Label','Référence catalogue','Pays','Année pressage','Code-barres','Format','Nombre de disques','Couleur','Édition limitée','Numéro édition','Particularités','Propriétaire','Date acquisition','Prix','Provenance','Notes exemplaire']
+    const rows = filteredRecords.map(r => [r.artist,r.albumTitle,r.year,r.workType,r.genre,r.subgenre,r.otherArtists,r.albumNotes,r.label,r.catalogNumber,r.country,r.pressingYear,r.barcode,r.vinylFormat,r.discCount,r.vinylColor,r.limitedEdition?'Oui':'Non',r.editionNumber,r.specialFeatures,r.owner,r.acquisitionDate,r.price,r.source,r.notes])
     const csv = [headers,...rows].map(row => row.map(value => `"${String(value || '').replace(/"/g,'""')}"`).join(';')).join('\\r\\n')
     const blob = new Blob(['\\ufeff',csv], { type:'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href=url; link.download='the-record-sanctuary.csv'; link.click(); URL.revokeObjectURL(url)
   }
+
+  function parseCsvLine(line: string, separator = ';') {
+    const values: string[] = []; let value = ''; let quoted = false
+    for (let index = 0; index < line.length; index++) {
+      const char = line[index]
+      if (char === '"' && line[index + 1] === '"' && quoted) { value += '"'; index++ }
+      else if (char === '"') quoted = !quoted
+      else if (char === separator && !quoted) { values.push(value); value = '' }
+      else value += char
+    }
+    values.push(value); return values
+  }
+
+  async function importCsv(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; event.target.value = ''
+    if (!file || !db || !user) return
+    setCsvImportMessage('Import du fichier…')
+    try {
+      const raw = (await file.text()).replace(/^\\uFEFF/, '')
+      const lines = raw.split(/\\r?\\n/).filter(line => line.trim())
+      if (lines.length < 2) throw new Error('Le fichier ne contient aucune ligne de données.')
+      const headers = parseCsvLine(lines[0]).map(value => value.trim().toLocaleLowerCase('fr'))
+      const get = (row: string[], name: string) => row[headers.indexOf(name.toLocaleLowerCase('fr'))] || ''
+      const imported = lines.slice(1).map(parseCsvLine)
+      let count = 0
+      for (const row of imported) {
+        const title = get(row,'Album').trim(), mainArtist = get(row,'Artiste').trim(), copyOwner = get(row,'Propriétaire').trim()
+        if (!title || !mainArtist || !copyOwner) continue
+        const albumId = stableId(`${mainArtist.toLocaleLowerCase('fr')}|${title.toLocaleLowerCase('fr')}`)
+        const pressingId = stableId([albumId,get(row,'Label'),get(row,'Référence catalogue'),get(row,'Pays'),get(row,'Année pressage'),get(row,'Code-barres')].join('|').toLocaleLowerCase('fr'))
+        const copyId = `copy_${crypto.randomUUID()}`
+        const artists = [mainArtist,...get(row,'Autres artistes').split(/[,;]/).map(v=>v.trim()).filter(Boolean)]
+        const batch = writeBatch(db)
+        batch.set(doc(db,'records',`album_${albumId}`),{entityType:'album',id:albumId,title,mainArtist,artists,firstReleaseYear:get(row,'Année de sortie'),workType:get(row,'Type')||'Album',genre:get(row,'Genre'),subgenre:get(row,'Sous-genre'),notes:get(row,'Notes album'),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true})
+        batch.set(doc(db,'records',`pressing_${pressingId}`),{entityType:'pressing',id:pressingId,albumId,label:get(row,'Label'),catalogNumber:get(row,'Référence catalogue'),country:get(row,'Pays'),year:get(row,'Année pressage'),barcode:get(row,'Code-barres'),format:get(row,'Format')||'33 tours',discCount:get(row,'Nombre de disques')||'1',color:get(row,'Couleur')||'Noir',limitedEdition:get(row,'Édition limitée').toLocaleLowerCase('fr')==='oui',editionNumber:get(row,'Numéro édition'),specialFeatures:get(row,'Particularités'),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true})
+        batch.set(doc(db,'records',copyId),{entityType:'copy',albumId,pressingId,owner:copyOwner,acquisitionDate:get(row,'Date acquisition'),price:get(row,'Prix'),source:get(row,'Provenance'),notes:get(row,'Notes exemplaire'),createdAt:serverTimestamp(),createdBy:user.uid,updatedAt:serverTimestamp(),updatedBy:user.uid})
+        await batch.commit(); count++
+      }
+      setCsvImportMessage(`${count} exemplaire(s) importé(s). Les photos ne sont pas incluses dans un CSV.`)
+    } catch (error) { setCsvImportMessage(error instanceof Error ? `Import interrompu : ${error.message}` : 'Import CSV impossible.') }
+  }
+
+  const printCollection = () => window.print()
+  const groupedAlbums = Array.from(new Map(filteredRecords.map(record => [record.albumId || stableId(`${record.artist}|${record.albumTitle}`), record])).values())
+  const duplicateBarcodeGroups = Object.entries(records.reduce<Record<string, number>>((acc, record) => { if (record.barcode.trim()) acc[record.barcode.trim()] = (acc[record.barcode.trim()] || 0) + 1; return acc }, {})).filter(([, count]) => count > 1)
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
     (genreFilter === 'Tous' || record.genre === genreFilter || record.subgenre === genreFilter) &&
