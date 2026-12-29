@@ -873,7 +873,7 @@ function App() {
                     {detailRecord.subgenre && <div><span>Sous-genre</span><strong>{detailRecord.subgenre}</strong></div>}
                   </div>
                   {detailRecord.albumNotes && <p className="detail-description">{detailRecord.albumNotes}</p>}
-                  {detailRecord.tracklist && <div className="detail-tracklist">{parseTracklist(detailRecord.tracklist).map((group, groupIndex) => <section className="detail-tracklist-side" key={`${group.side || 'list'}-${groupIndex}`}>{group.side ? <p className="eyebrow">Face {group.side}</p> : parseTracklist(detailRecord.tracklist).length === 1 ? <p className="eyebrow">LISTE DES MORCEAUX</p> : null}<ol start={group.start}>{group.tracks.map((line, index) => <li key={`${groupIndex}-${index}-${line}`}>{line}</li>)}</ol></section>)}</div>}
+                  {detailRecord.tracklist && <div className="detail-tracklist">{parseTracklist(detailRecord.tracklist ?? '').map((group, groupIndex) => <section className="detail-tracklist-side" key={`${group.side || 'list'}-${groupIndex}`}>{group.side ? <p className="eyebrow">Face {group.side}</p> : parseTracklist(detailRecord.tracklist ?? '').length === 1 ? <p className="eyebrow">LISTE DES MORCEAUX</p> : null}<ol start={group.start}>{group.tracks.map((line, index) => <li key={`${groupIndex}-${index}-${line}`}>{line}</li>)}</ol></section>)}</div>}
                 </section>
                 <section className="detail-group">
                   <p className="eyebrow">L’ÉDITION / PRESSAGE</p>
