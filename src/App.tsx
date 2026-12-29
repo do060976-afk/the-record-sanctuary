@@ -56,6 +56,7 @@ function App() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [searchText, setSearchText] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('Tous')
+  const [browseMode, setBrowseMode] = useState<'artist' | 'album' | 'genre' | 'year' | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
   const [scanMessage, setScanMessage] = useState('')
   const [restoreMessage, setRestoreMessage] = useState('')
@@ -211,17 +212,35 @@ function App() {
     } catch { setRecordMessage('Enregistrement impossible. Vérifie les règles Firestore et ta connexion.') }
     finally { setSavingRecord(false) }
   }
-  async function removeRecord(id: string) {
-    if (!db || !user || !window.confirm('Supprimer définitivement cette fiche de la collection ?')) return
-    try { await deleteDoc(doc(db, 'records', id)) }
-    catch { setRecordsError('Suppression impossible. Vérifie les droits administrateur.') }
+  async function removeRecord(record: VinylRecord) {
+    if (!db || !user || !window.confirm(`Supprimer l’exemplaire « ${record.albumTitle} » de ${record.owner || 'la collection'} ?`)) return
+    try {
+      await deleteDoc(doc(db, 'records', record.id))
+      const remaining = records.filter(item => item.id !== record.id)
+      if (record.pressingId && !remaining.some(item => item.pressingId === record.pressingId)) {
+        await deleteDoc(doc(db, 'records', `pressing_${record.pressingId}`))
+      }
+      if (record.albumId && !remaining.some(item => item.albumId === record.albumId)) {
+        await deleteDoc(doc(db, 'records', `album_${record.albumId}`))
+      }
+    } catch { setRecordsError('Suppression impossible. Vérifie les droits administrateur.') }
   }
 
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
-    [record.albumTitle, record.artist, record.label, record.catalogNumber, record.barcode, record.genre]
+    [record.albumTitle, record.artist, record.otherArtists, record.label, record.catalogNumber, record.barcode, record.genre, record.subgenre, record.year, record.pressingYear, record.country, record.vinylColor, record.specialFeatures, record.owner]
       .some(value => (value || '').toLocaleLowerCase('fr').includes(searchText.trim().toLocaleLowerCase('fr')))
   )
+
+  const browseOptions = browseMode === 'artist'
+    ? Array.from(new Set(records.flatMap(record => [record.artist, ...(record.otherArtists || '').split(/[,;]/)].map(value => value.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
+    : browseMode === 'album'
+      ? Array.from(new Set(records.map(record => record.albumTitle).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
+      : browseMode === 'genre'
+        ? Array.from(new Set(records.flatMap(record => [record.genre, record.subgenre]).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
+        : browseMode === 'year'
+          ? Array.from(new Set(records.map(record => record.year).filter(Boolean))).sort((a,b) => b.localeCompare(a, 'fr'))
+          : []
 
   function exportCollection() {
     if (!user) return
@@ -339,17 +358,18 @@ function App() {
           <p>Ajoute le premier disque : il apparaîtra ici et sera consultable par les visiteurs.</p>
           {user ? <button className="primary-button" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
         </div> : <div className="record-list">{filteredRecords.map(record => <article className="record-card" key={record.id}>
-          <div className="record-card-disc"><Disc3 size={34}/></div><div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p></div>
-          {user && <div className="record-actions"><button className="record-edit" onClick={()=>openEdit(record)} aria-label={`Modifier ${record.albumTitle}`}>Modifier</button><button className="record-delete" onClick={()=>removeRecord(record.id)} aria-label={`Supprimer ${record.albumTitle}`}><X size={17}/></button></div>}
+          <div className="record-card-disc"><Disc3 size={34}/></div><div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.subgenre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p></div>
+          {user && <div className="record-actions"><button className="record-edit" onClick={()=>openEdit(record)} aria-label={`Modifier ${record.albumTitle}`}>Modifier</button><button className="record-delete" onClick={()=>removeRecord(record)} aria-label={`Supprimer ${record.albumTitle}`}><X size={17}/></button></div>}
         </article>)}</div>}
         {records.length>0 && filteredRecords.length===0 && <p className="no-results">Aucun disque ne correspond à cette recherche.</p>}
         {user && records.length>0 && <button className="primary-button add-another" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button>}
         <div className="browse-grid">
-          <article className="browse-card"><Mic2/><span>ARTISTES</span><small>Explorer par artiste</small></article>
-          <article className="browse-card"><LibraryBig/><span>ALBUMS</span><small>Explorer les albums</small></article>
-          <article className="browse-card"><Disc3/><span>GENRES</span><small>Explorer les genres</small></article>
-          <article className="browse-card"><CalendarDays/><span>ANNÉES</span><small>Explorer par année</small></article>
+          <button type="button" className={`browse-card ${browseMode==='artist'?'active':''}`} onClick={()=>setBrowseMode(browseMode==='artist'?null:'artist')}><Mic2/><span>ARTISTES</span><small>{new Set(records.map(r=>r.artist).filter(Boolean)).size} artistes</small></button>
+          <button type="button" className={`browse-card ${browseMode==='album'?'active':''}`} onClick={()=>setBrowseMode(browseMode==='album'?null:'album')}><LibraryBig/><span>ALBUMS</span><small>{new Set(records.map(r=>r.albumTitle).filter(Boolean)).size} albums</small></button>
+          <button type="button" className={`browse-card ${browseMode==='genre'?'active':''}`} onClick={()=>setBrowseMode(browseMode==='genre'?null:'genre')}><Disc3/><span>GENRES</span><small>{new Set(records.flatMap(r=>[r.genre,r.subgenre]).filter(Boolean)).size} genres et sous-genres</small></button>
+          <button type="button" className={`browse-card ${browseMode==='year'?'active':''}`} onClick={()=>setBrowseMode(browseMode==='year'?null:'year')}><CalendarDays/><span>ANNÉES</span><small>{new Set(records.map(r=>r.year).filter(Boolean)).size} années de parution</small></button>
         </div>
+        {browseMode && <div className="browse-results"><div className="browse-results-heading"><p className="eyebrow">PARCOURIR LA COLLECTION</p><button type="button" onClick={()=>setBrowseMode(null)}>Fermer</button></div><div className="browse-chips">{browseOptions.length ? browseOptions.map(value=><button type="button" key={value} onClick={()=>{setSearchText(value);setBrowseMode(null)}}>{value}</button>) : <p>Aucune entrée disponible dans cette catégorie.</p>}</div></div>}
       </section>
       <footer className="footer"><span>THE RECORD SANCTUARY</span><i>✦</i><span>LES ARCHIVES SACRÉES DE LA MUSIQUE</span></footer>
 
