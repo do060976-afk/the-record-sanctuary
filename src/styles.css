@@ -690,3 +690,21 @@
 .collection-sort select option{background:#17101c;color:#eee7df}
 @media(min-width:701px){.collection-sort{min-height:82px;padding:15px 18px}.collection-sort select{font-size:16px}}
 @media(max-width:700px){.collection-controls{grid-template-columns:1fr}.collection-sort{min-height:58px;padding:9px 13px}.collection-sort>svg{bottom:15px}}
+
+
+/* Outils de consultation : grille, favoris et filtres combinés */
+.collection-view-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.collection-view-tools button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 11px;border:1px solid rgba(195,154,99,.28);background:rgba(15,11,18,.75);color:#cdb58f;font-size:10px;letter-spacing:.4px}
+.collection-view-tools button.active,.collection-view-tools button:hover{border-color:var(--gold);background:rgba(195,154,99,.13);color:var(--ivory)}
+.record-card{position:relative}
+.record-favorite{position:absolute;right:12px;top:12px;display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(195,154,99,.3);background:rgba(8,7,11,.82);color:#a99aaa;cursor:pointer}
+.record-favorite.is-favorite{color:#d9a1b8;border-color:#a96b87}
+.record-card-grid{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0}
+.record-card-grid>.record-card-cover,.record-card-grid>.record-card-disc{width:100%;height:auto;max-height:280px;aspect-ratio:1/1;flex:none;object-fit:contain}
+.record-card-grid .record-card-info{width:100%;min-width:0}
+.record-card-grid .record-favorite{right:12px;top:12px}
+.record-card-grid .record-actions{position:absolute;right:12px;top:54px}
+.record-card-grid .record-photo-gallery button{width:42px;height:42px}
+.record-card-grid .record-extra{display:none}
+@media(min-width:701px){.record-list:has(.record-card-grid){grid-template-columns:repeat(3,minmax(0,1fr))}.record-card-grid{padding:16px}.record-card-grid>.record-card-cover{max-height:none}.collection-view-tools{gap:9px}.collection-view-tools button{font-size:11px;padding:9px 12px}}
+@media(max-width:700px){.section-subheading{align-items:flex-start;gap:10px;flex-direction:column}.collection-view-tools{justify-content:flex-start;width:100%}.collection-view-tools .result-count{margin-left:auto}.record-card-grid>.record-card-cover,.record-card-grid>.record-card-disc{width:100%;height:auto;aspect-ratio:1/1;max-height:240px}}
