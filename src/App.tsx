@@ -144,9 +144,9 @@ function App() {
   useEffect(() => {
     if (!db) { setRecordsLoading(false); return }
     let rawRecords: Array<Record<string, unknown> & { id: string }> | null = null
-    let storedPhotos: StoredPhoto[] | null = null
+    let storedPhotos: StoredPhoto[] = []
     const publish = () => {
-      if (!rawRecords || !storedPhotos) return
+      if (!rawRecords) return
       const albums = new Map(rawRecords.filter(item => item.entityType === 'album').map(item => [String(item.id), item]))
       const pressings = new Map(rawRecords.filter(item => item.entityType === 'pressing').map(item => [String(item.id), item]))
       const rows = rawRecords.filter(item => item.entityType !== 'album' && item.entityType !== 'pressing').map(item => {
