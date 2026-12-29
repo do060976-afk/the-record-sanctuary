@@ -22,6 +22,16 @@ function App() {
   const [workType, setWorkType] = useState('Album')
   const [genre, setGenre] = useState('')
   const [barcode, setBarcode] = useState('')
+  const [label, setLabel] = useState('')
+  const [catalogNumber, setCatalogNumber] = useState('')
+  const [country, setCountry] = useState('')
+  const [pressingYear, setPressingYear] = useState('')
+  const [vinylFormat, setVinylFormat] = useState('33 tours')
+  const [discCount, setDiscCount] = useState('1')
+  const [vinylColor, setVinylColor] = useState('Noir')
+  const [limitedEdition, setLimitedEdition] = useState(false)
+  const [editionNumber, setEditionNumber] = useState('')
+  const [specialFeatures, setSpecialFeatures] = useState('')
   const [scanOpen, setScanOpen] = useState(false)
   const [scanMessage, setScanMessage] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -147,12 +157,6 @@ function App() {
                 <button className={entryMode==='barcode'?'selected':''} onClick={()=>setEntryMode('barcode')}><ScanLine/><strong>Identifier par code-barres</strong><small>Scanner ou saisir le code de l’édition</small></button>
                 <button className={entryMode==='manual'?'selected':''} onClick={()=>setEntryMode('manual')}><PenIcon/><strong>Saisie manuelle</strong><small>Renseigner directement l’album</small></button>
               </div>
-              {entryMode==='barcode' && <div className="barcode-entry">
-                <label htmlFor="barcode">CODE-BARRES DU PRESSAGE</label>
-                <div className="barcode-input-row"><input id="barcode" value={barcode} onChange={e=>setBarcode(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="Ex. 509999..." maxLength={14}/><button type="button" onClick={()=>{setScanMessage('');setScanOpen(true)}}><Camera size={17}/> Scanner</button></div>
-                <p className="field-help">Le code identifie une édition physique. Les informations de catalogue pourront ensuite être recherchées et vérifiées.</p>
-                {scanMessage && <p className="scan-message">{scanMessage}</p>}
-              </div>}
               <div className="form-grid">
                 <div className="field full"><label htmlFor="album-title">TITRE DE L’ALBUM *</label><input id="album-title" value={albumTitle} onChange={e=>setAlbumTitle(e.target.value)} placeholder="Titre de l’album" required/></div>
                 <div className="field full"><label htmlFor="main-artist">ARTISTE PRINCIPAL *</label><input id="main-artist" value={artist} onChange={e=>setArtist(e.target.value)} placeholder="Nom de l’artiste ou du groupe" required/></div>
@@ -162,8 +166,21 @@ function App() {
               </div>
               <div className="wizard-actions"><button className="primary-button" disabled={!albumTitle.trim()||!artist.trim()} onClick={()=>setAddStep(2)}>Continuer <ArrowRight size={16}/></button></div>
             </> : addStep===2 ? <>
-              <div className="step-placeholder"><Barcode size={35}/><h3>Identification du pressage</h3><p>Nous ajouterons ici le label, le pays, l’année d’édition, le format, la couleur et le code-barres. {barcode ? `Code saisi : ${barcode}` : 'Tu pourras aussi saisir le code-barres à cette étape.'}</p><button className="secondary-button" onClick={()=>setAddStep(1)}><ArrowLeft size={15}/> Retour à l’album</button></div>
-              <div className="wizard-actions"><button className="primary-button" onClick={()=>setAddStep(3)}>Continuer <ArrowRight size={16}/></button></div>
+              <div className="pressing-intro"><Barcode size={23}/><div><h3>Édition / pressage</h3><p>Ces informations décrivent cette édition du disque, indépendamment de l’album.</p></div></div>
+              <div className="form-grid pressing-grid">
+                <div className="field"><label htmlFor="pressing-label">LABEL / MAISON DE DISQUES</label><input id="pressing-label" value={label} onChange={e=>setLabel(e.target.value)} placeholder="Ex. Nuclear Blast"/></div>
+                <div className="field"><label htmlFor="catalog-number">RÉFÉRENCE CATALOGUE</label><input id="catalog-number" value={catalogNumber} onChange={e=>setCatalogNumber(e.target.value)} placeholder="Ex. NB 1234-1"/></div>
+                <div className="field"><label htmlFor="pressing-country">PAYS DE PRESSAGE</label><input id="pressing-country" value={country} onChange={e=>setCountry(e.target.value)} placeholder="Ex. Allemagne"/></div>
+                <div className="field"><label htmlFor="pressing-year">ANNÉE DU PRESSAGE</label><input id="pressing-year" value={pressingYear} onChange={e=>setPressingYear(e.target.value.replace(/\\D/g,'').slice(0,4))} inputMode="numeric" placeholder="Ex. 2024" maxLength={4}/></div>
+                <div className="field"><label htmlFor="vinyl-format">FORMAT</label><select id="vinyl-format" value={vinylFormat} onChange={e=>setVinylFormat(e.target.value)}><option>33 tours</option><option>45 tours</option><option>78 tours</option></select></div>
+                <div className="field"><label htmlFor="disc-count">NOMBRE DE DISQUES</label><select id="disc-count" value={discCount} onChange={e=>setDiscCount(e.target.value)}><option value="1">1 disque</option><option value="2">2 disques</option><option value="3">3 disques</option><option value="4">4 disques</option><option value="5">5 disques ou plus</option></select></div>
+                <div className="field"><label htmlFor="vinyl-color">COULEUR DU VINYLE</label><input id="vinyl-color" value={vinylColor} onChange={e=>setVinylColor(e.target.value)} placeholder="Ex. Noir, rouge marbré…"/></div>
+                <div className="field"><label htmlFor="edition-number">NUMÉRO D’EXEMPLAIRE</label><input id="edition-number" value={editionNumber} onChange={e=>setEditionNumber(e.target.value)} placeholder="Ex. 125 / 500"/></div>
+                <div className="field full"><label htmlFor="pressing-barcode">CODE-BARRES</label><div className="barcode-input-row"><input id="pressing-barcode" value={barcode} onChange={e=>setBarcode(e.target.value.replace(/\\D/g,''))} inputMode="numeric" placeholder="EAN / UPC" maxLength={14}/><button type="button" onClick={()=>{setScanMessage('');setScanOpen(true)}}><Camera size={17}/> Scanner</button></div><p className="field-help">Le code-barres identifie ce pressage. La recherche automatique dans les catalogues sera ajoutée ultérieurement.</p>{scanMessage && <p className="scan-message">{scanMessage}</p>}</div>
+                <div className="field full"><label htmlFor="special-features">PARTICULARITÉS</label><input id="special-features" value={specialFeatures} onChange={e=>setSpecialFeatures(e.target.value)} placeholder="Ex. Gatefold, picture disc, splatter…"/></div>
+                <label className="limited-option"><input type="checkbox" checked={limitedEdition} onChange={e=>setLimitedEdition(e.target.checked)}/><span>Édition limitée</span></label>
+              </div>
+              <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(1)}><ArrowLeft size={15}/> Retour à l’album</button><button className="primary-button" onClick={()=>setAddStep(3)}>Continuer <ArrowRight size={16}/></button></div>
             </> : <>
               <div className="step-placeholder"><Users size={35}/><h3>Ton exemplaire</h3><p>Cette étape permettra de préciser le propriétaire, la date et le prix d’acquisition, la provenance et les photographies.</p><button className="secondary-button" onClick={()=>setAddStep(2)}><ArrowLeft size={15}/> Retour au pressage</button></div>
               <div className="wizard-actions"><button className="primary-button" onClick={()=>setAddStep(1)}>Revenir au début</button></div>
