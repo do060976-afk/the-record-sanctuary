@@ -743,3 +743,18 @@
   .record-meta,.record-artist,.record-owner{color:#333!important}
   .record-view{display:none!important}
 }
+
+
+/* Tracklists, catalogues externes et état de connexion */
+.detail-tracklist{margin-top:18px;padding-top:15px;border-top:1px solid rgba(195,154,99,.18)}
+.detail-tracklist ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 22px;margin:10px 0 0;padding-left:22px;color:var(--ivory);font-size:12px;line-height:1.55}
+.detail-tracklist li{padding-left:4px}
+.detail-tracklist li::marker{color:var(--gold)}
+.external-catalog-links{display:flex;flex-wrap:wrap;gap:9px}
+.external-catalog-links a{display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border:1px solid rgba(195,154,99,.35);background:rgba(195,154,99,.07);color:#e8d1ad;text-decoration:none;font-size:11px;letter-spacing:.04em}
+.external-catalog-links a:hover{border-color:var(--gold);background:rgba(195,154,99,.15)}
+.connection-status{display:flex;align-items:center;gap:9px;margin:0 0 18px;padding:10px 13px;border:1px solid rgba(195,154,99,.2);background:rgba(15,11,18,.65);color:var(--muted);font-size:11px;line-height:1.5}
+.connection-status>span{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#79b98b;box-shadow:0 0 10px rgba(121,185,139,.45)}
+.connection-status.is-offline{border-color:rgba(217,170,92,.42);color:#e2c18c;background:rgba(119,78,25,.12)}
+.connection-status.is-offline>span{background:#d9aa5c;box-shadow:0 0 10px rgba(217,170,92,.4)}
+@media(max-width:600px){.detail-tracklist ol{grid-template-columns:1fr}.connection-status{align-items:flex-start;font-size:10px}}
