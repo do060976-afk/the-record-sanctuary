@@ -761,3 +761,45 @@
 .connection-status.is-offline{border-color:rgba(217,170,92,.42);color:#e2c18c;background:rgba(119,78,25,.12)}
 .connection-status.is-offline>span{background:#d9aa5c;box-shadow:0 0 10px rgba(217,170,92,.4)}
 @media(max-width:600px){.detail-tracklist ol{font-size:12px}.connection-status{align-items:flex-start;font-size:10px}}
+
+
+/* Machine temporelle : esthétique rétro-futuriste, néons et tableau de bord */
+.time-machine{position:relative;overflow:hidden;margin:34px 0 30px;padding:clamp(18px,3vw,30px);border:1px solid rgba(93,220,235,.42);background:radial-gradient(ellipse at 50% 0%,rgba(24,93,112,.25),transparent 52%),linear-gradient(145deg,#101523 0%,#171020 48%,#090b13 100%);box-shadow:0 0 0 1px rgba(185,91,224,.1),0 18px 55px rgba(0,0,0,.32),inset 0 0 45px rgba(30,112,144,.08)}
+.time-machine:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(132,208,225,.055) 4px 5px)}
+.time-machine:after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#58e5f0 22%,#bb6af2 52%,#f1a74f 80%,transparent);box-shadow:0 0 16px #59dce9}
+.time-machine>*{position:relative;z-index:1}
+.time-machine-topline,.time-machine-bottomline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:#86a8b7;font-family:monospace;font-size:9px;letter-spacing:.16em}
+.time-machine-status{display:flex;align-items:center;gap:7px;color:#8ce5c0}
+.time-machine-status i{width:7px;height:7px;border-radius:50%;background:#76f0b5;box-shadow:0 0 10px #76f0b5}
+.time-machine-heading{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.42fr);gap:24px;align-items:center;padding:24px 0 20px}
+.time-machine-heading .eyebrow{color:#65dce8;margin:0 0 8px}
+.time-machine-heading h2{margin:0;color:#f1e8f4;font-family:Cinzel,serif;font-size:clamp(34px,5vw,58px);font-weight:500;letter-spacing:.08em;text-shadow:0 0 18px rgba(82,209,235,.35)}
+.time-machine-heading h2 em{font-style:normal;color:#e3a0f4}
+.time-machine-heading p:not(.eyebrow){max-width:620px;margin:9px 0 0;color:#b9b5c7;font-size:13px;line-height:1.7}
+.time-machine-display{display:grid;justify-items:center;gap:5px;padding:15px 10px;border:1px solid rgba(92,220,235,.42);background:linear-gradient(180deg,rgba(6,13,22,.95),rgba(17,10,26,.95));box-shadow:inset 0 0 24px rgba(66,196,219,.1),0 0 18px rgba(86,206,230,.1)}
+.time-machine-display span,.time-machine-display small{font-family:monospace;color:#72c6d3;font-size:8px;letter-spacing:.13em}
+.time-machine-display strong{font-family:monospace;font-size:clamp(35px,5vw,54px);line-height:1.1;letter-spacing:.08em;color:#ffb36b;text-shadow:0 0 9px rgba(255,131,75,.7),0 0 24px rgba(255,131,75,.35);font-variant-numeric:tabular-nums}
+.time-machine-display small{color:#b48ec6}
+.time-machine-timeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:13px 0 18px;border-top:1px solid rgba(106,198,218,.16);border-bottom:1px solid rgba(106,198,218,.16)}
+.time-machine-timeline button{display:grid;justify-items:center;gap:5px;min-width:0;padding:10px 4px;border:1px solid rgba(116,151,179,.22);background:rgba(8,12,22,.72);color:#c6c1d2;font-family:monospace;font-size:13px;cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
+.time-machine-timeline button span{font-size:8px;color:#6b91a5}
+.time-machine-timeline button small{color:#9e6db8;font-size:10px}
+.time-machine-timeline button:hover{transform:translateY(-2px);border-color:#69d9e7}
+.time-machine-timeline button.active{border-color:#70e1ed;color:#fff;background:linear-gradient(180deg,rgba(39,112,132,.35),rgba(70,34,91,.45));box-shadow:0 0 14px rgba(82,211,231,.15),inset 0 0 13px rgba(82,211,231,.08)}
+.time-machine-timeline button.active span{color:#8cebf0}
+.time-machine-results{padding-top:17px}
+.time-machine-results-heading{display:flex;justify-content:space-between;gap:12px;color:#79cbd7;font-family:monospace;font-size:9px;letter-spacing:.14em}
+.time-machine-albums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.time-machine-album{position:relative;display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:9px;text-align:left;border:1px solid rgba(129,110,157,.25);background:rgba(8,8,16,.68);color:#eee;cursor:pointer;transition:border-color .18s,transform .18s,background .18s}
+.time-machine-album:hover{transform:translateY(-2px);border-color:#c17bdb;background:rgba(41,24,52,.7)}
+.time-machine-cover{width:68px;height:68px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,#21172b,#0b101a);color:#8fdce8;border:1px solid rgba(117,204,222,.2)}
+.time-machine-cover img{width:100%;height:100%;object-fit:cover}
+.time-machine-album-info{display:grid;gap:4px;min-width:0}
+.time-machine-album-info strong{overflow:hidden;color:#f3e9f2;font-family:Cinzel,serif;font-size:11px;font-weight:500;line-height:1.35;text-overflow:ellipsis}
+.time-machine-album-info small{overflow:hidden;color:#b9a9c5;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.time-machine-album-info b{color:#ffb36b;font-family:monospace;font-size:10px}
+.time-machine-open{position:absolute;right:7px;top:5px;color:#7acbd8;font-size:11px}
+.time-machine-empty{margin:12px 0 3px;padding:18px;border:1px dashed rgba(117,204,222,.25);color:#b9a9c5;font-size:12px;text-align:center}
+.time-machine-bottomline{margin-top:19px;padding-top:12px;border-top:1px solid rgba(106,198,218,.14);font-size:8px}
+@media(max-width:900px){.time-machine-albums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.time-machine{margin:25px 0;padding:16px 12px}.time-machine-heading{grid-template-columns:1fr;gap:15px;padding:18px 0}.time-machine-display{max-width:240px;width:100%;justify-self:center}.time-machine-timeline{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.time-machine-timeline button{padding:9px 3px;font-size:12px}.time-machine-albums{grid-template-columns:1fr}.time-machine-album{grid-template-columns:58px minmax(0,1fr)}.time-machine-cover{width:58px;height:58px}.time-machine-bottomline{font-size:7px}}
