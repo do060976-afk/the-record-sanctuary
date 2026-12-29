@@ -327,3 +327,25 @@
  .cover{min-height:465px}
  .cover-bottom-rule span:last-child{display:none}
 }
+
+
+/* Champs de l'étape pressage */
+.pressing-intro{display:flex;align-items:center;gap:14px;margin:0 0 20px;padding:14px 17px;border:1px solid rgba(195,154,99,.22);background:rgba(9,7,12,.35);color:var(--gold)}
+.pressing-intro h3{font-family:Cinzel,serif;font-size:18px;font-weight:400;color:var(--ivory);margin:0 0 4px}
+.pressing-intro p{font-size:11px;line-height:1.5;color:var(--muted);margin:0}
+.limited-option{grid-column:1/-1;display:flex;align-items:center;gap:11px;min-height:48px;padding:10px 13px;border:1px solid rgba(195,154,99,.25);background:rgba(9,7,12,.4);color:var(--ivory);font-size:12px}
+.limited-option input{width:18px;height:18px;accent-color:#c39a63}
+.wizard-actions-split{justify-content:space-between;align-items:center;gap:12px}
+.entry-mode-help{margin:-8px 0 18px;padding:10px 12px;border-left:2px solid var(--gold);background:rgba(195,154,99,.06)}
+@media(max-width:600px){
+ .pressing-intro{align-items:flex-start;padding:12px}
+ .pressing-intro h3{font-size:16px}
+ .limited-option{grid-column:auto}
+ .wizard-actions-split{flex-direction:column-reverse;align-items:stretch}
+ .wizard-actions-split button{width:100%}
+}
+@media(min-width:701px){
+ .pressing-intro h3{font-size:22px}
+ .pressing-intro p{font-size:13px}
+ .limited-option{font-size:14px;min-height:54px}
+}
