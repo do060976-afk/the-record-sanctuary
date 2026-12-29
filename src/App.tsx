@@ -629,7 +629,7 @@ function App() {
 
   const printCollection = () => window.print()
   const duplicateBarcodeGroups = Object.entries(records.reduce<Record<string, number>>((acc, record) => { if (record.barcode.trim()) acc[record.barcode.trim()] = (acc[record.barcode.trim()] || 0) + 1; return acc }, {})).filter(([, count]) => count > 1)
-  const normalizeArtistInitial = (value: string) => value.trim().normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLocaleUpperCase('fr').charAt(0)
+  const normalizeArtistInitial = (value: string) => value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleUpperCase('fr').charAt(0)
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
     (genreFilter === 'Tous' || record.genre === genreFilter || record.subgenre === genreFilter) &&
