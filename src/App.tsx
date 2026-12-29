@@ -132,6 +132,8 @@ function App() {
   const [savingRecord, setSavingRecord] = useState(false)
   const [recordMessage, setRecordMessage] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [detailRecord, setDetailRecord] = useState<VinylRecord | null>(null)
+  const [detailPhotoIndex, setDetailPhotoIndex] = useState(0)
   const [searchText, setSearchText] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('Tous')
   const [browseMode, setBrowseMode] = useState<'artist' | 'album' | 'genre' | 'year' | null>(null)
@@ -357,6 +359,26 @@ function App() {
     } catch { setRecordsError('Suppression impossible. Vérifie les droits administrateur.') }
   }
 
+  const detailPhotoItems = detailRecord ? [
+    ...(detailRecord.photos?.front ? [{ url: detailRecord.photos.front, label: 'Pochette avant' }] : []),
+    ...(detailRecord.photos?.back ? [{ url: detailRecord.photos.back, label: 'Pochette arrière' }] : []),
+    ...(detailRecord.photos?.disc ? [{ url: detailRecord.photos.disc, label: 'Disque' }] : []),
+    ...(detailRecord.photos?.labels || []).map((url, index) => ({ url, label: `Étiquette ${index + 1}` })),
+    ...(detailRecord.photos?.additional || []).map((url, index) => ({ url, label: `Photo complémentaire ${index + 1}` })),
+  ].filter((photo, index, all) => all.findIndex(item => item.url === photo.url) === index) : []
+  const detailCoverIndex = detailRecord ? Math.max(0, detailPhotoItems.findIndex(photo => photo.url === (detailRecord.photos?.cover || detailRecord.photos?.front))) : 0
+  const showRecordDetails = (record: VinylRecord) => {
+    setDetailRecord(record)
+    const photoIndex = [
+      ...(record.photos?.front ? [record.photos.front] : []),
+      ...(record.photos?.back ? [record.photos.back] : []),
+      ...(record.photos?.disc ? [record.photos.disc] : []),
+      ...(record.photos?.labels || []),
+      ...(record.photos?.additional || []),
+    ].filter((url, index, all) => all.indexOf(url) === index).findIndex(url => url === (record.photos?.cover || record.photos?.front))
+    setDetailPhotoIndex(Math.max(0, photoIndex))
+  }
+
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
     [record.albumTitle, record.artist, record.otherArtists, record.label, record.catalogNumber, record.barcode, record.genre, record.subgenre, record.year, record.pressingYear, record.country, record.vinylColor, record.specialFeatures, record.owner]
@@ -495,7 +517,7 @@ function App() {
           <p>Ajoute le premier disque : il apparaîtra ici et sera consultable par les visiteurs.</p>
           {user ? <button className="primary-button" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
         </div> : <div className="record-list">{filteredRecords.map(record => <article className="record-card" key={record.id}>
-          {record.photos?.cover || record.photos?.front ? <img className="record-card-cover" src={record.photos.cover || record.photos.front} alt={'Pochette de ' + record.albumTitle} loading="lazy"/> : <div className="record-card-disc"><Disc3 size={34}/></div>}<div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.subgenre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p>{record.photos && <div className="record-photo-gallery">{[record.photos.front,record.photos.back,record.photos.disc,...(record.photos.labels || []),...(record.photos.additional || [])].filter((url): url is string => Boolean(url)).filter((url,index,all)=>all.indexOf(url)===index).map((url,index)=><a href={url} target="_blank" rel="noreferrer" key={url} aria-label={'Ouvrir la photo ' + (index+1) + ' de ' + record.albumTitle}><img src={url} alt={'Photo ' + (index+1) + ' de ' + record.albumTitle} loading="lazy"/></a>)}</div>}</div>
+          {record.photos?.cover || record.photos?.front ? <img className="record-card-cover" src={record.photos.cover || record.photos.front} alt={'Pochette de ' + record.albumTitle} loading="lazy"/> : <div className="record-card-disc"><Disc3 size={34}/></div>}<div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><button type="button" className="record-view" onClick={()=>showRecordDetails(record)}>Consulter la fiche <ArrowRight size={14}/></button><p className="record-meta record-extra">{[record.workType,record.genre,record.subgenre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p>{record.photos && <div className="record-photo-gallery">{[record.photos.front,record.photos.back,record.photos.disc,...(record.photos.labels || []),...(record.photos.additional || [])].filter((url): url is string => Boolean(url)).filter((url,index,all)=>all.indexOf(url)===index).slice(0,5).map((url,index)=><button type="button" onClick={()=>showRecordDetails(record)} key={url} aria-label={'Consulter les photos de ' + record.albumTitle}><img src={url} alt={'Photo ' + (index+1) + ' de ' + record.albumTitle} loading="lazy"/></button>)}</div>}</div>
           {user && <div className="record-actions"><button className="record-edit" onClick={()=>openEdit(record)} aria-label={`Modifier ${record.albumTitle}`}>Modifier</button><button className="record-delete" onClick={()=>removeRecord(record)} aria-label={`Supprimer ${record.albumTitle}`}><X size={17}/></button></div>}
         </article>)}</div>}
         {records.length>0 && filteredRecords.length===0 && <p className="no-results">Aucun disque ne correspond à cette recherche.</p>}
@@ -509,6 +531,67 @@ function App() {
         {browseMode && <div className="browse-results"><div className="browse-results-heading"><p className="eyebrow">PARCOURIR LA COLLECTION</p><button type="button" onClick={()=>setBrowseMode(null)}>Fermer</button></div><div className="browse-chips">{browseOptions.length ? browseOptions.map(value=><button type="button" key={value} onClick={()=>{setSearchText(value);setBrowseMode(null)}}>{value}</button>) : <p>Aucune entrée disponible dans cette catégorie.</p>}</div></div>}
       </section>
       <footer className="footer"><span>THE RECORD SANCTUARY</span><i>✦</i><span>LES ARCHIVES SACRÉES DE LA MUSIQUE</span></footer>
+
+      {detailRecord && (
+        <div className="modal-backdrop detail-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setDetailRecord(null) }}>
+          <section className="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+            <button type="button" className="close-modal detail-close" onClick={() => setDetailRecord(null)} aria-label="Fermer la fiche"><X size={21}/></button>
+            <div className="detail-heading">
+              <p className="eyebrow">FICHE DE LA COLLECTION</p>
+              <h2 id="detail-title">{detailRecord.albumTitle}</h2>
+              <p className="detail-artist">{[detailRecord.artist, detailRecord.otherArtists, detailRecord.year].filter(Boolean).join(' · ')}</p>
+            </div>
+            <div className="detail-main">
+              <div className="detail-visual">
+                {detailPhotoItems.length ? <>
+                  <img className="detail-main-photo" src={detailPhotoItems[Math.min(detailPhotoIndex, detailPhotoItems.length - 1)].url} alt={detailPhotoItems[Math.min(detailPhotoIndex, detailPhotoItems.length - 1)].label}/>
+                  <p className="detail-photo-caption">{detailPhotoItems[Math.min(detailPhotoIndex, detailPhotoItems.length - 1)].label}</p>
+                  <div className="detail-thumbnails">{detailPhotoItems.map((photo, index) => <button type="button" className={index === detailPhotoIndex ? 'active' : ''} onClick={() => setDetailPhotoIndex(index)} key={photo.url} aria-label={photo.label}><img src={photo.url} alt=""/></button>)}</div>
+                </> : <div className="detail-no-photo"><Disc3 size={76}/><span>Aucune photographie disponible</span></div>}
+              </div>
+              <div className="detail-information">
+                <section className="detail-group">
+                  <p className="eyebrow">L’ŒUVRE</p>
+                  <div className="detail-facts">
+                    {detailRecord.workType && <div><span>Type</span><strong>{detailRecord.workType}</strong></div>}
+                    {detailRecord.year && <div><span>Première publication</span><strong>{detailRecord.year}</strong></div>}
+                    {detailRecord.genre && <div><span>Genre</span><strong>{detailRecord.genre}</strong></div>}
+                    {detailRecord.subgenre && <div><span>Sous-genre</span><strong>{detailRecord.subgenre}</strong></div>}
+                  </div>
+                  {detailRecord.albumNotes && <p className="detail-description">{detailRecord.albumNotes}</p>}
+                </section>
+                <section className="detail-group">
+                  <p className="eyebrow">L’ÉDITION / PRESSAGE</p>
+                  <div className="detail-facts">
+                    {detailRecord.label && <div><span>Label</span><strong>{detailRecord.label}</strong></div>}
+                    {detailRecord.catalogNumber && <div><span>Référence catalogue</span><strong>{detailRecord.catalogNumber}</strong></div>}
+                    {detailRecord.country && <div><span>Pays</span><strong>{detailRecord.country}</strong></div>}
+                    {detailRecord.pressingYear && <div><span>Année du pressage</span><strong>{detailRecord.pressingYear}</strong></div>}
+                    {detailRecord.vinylFormat && <div><span>Format</span><strong>{detailRecord.vinylFormat}</strong></div>}
+                    {detailRecord.discCount && <div><span>Nombre de disques</span><strong>{detailRecord.discCount}</strong></div>}
+                    {detailRecord.vinylColor && <div><span>Couleur</span><strong>{detailRecord.vinylColor}</strong></div>}
+                    {detailRecord.barcode && <div><span>Code-barres</span><strong>{detailRecord.barcode}</strong></div>}
+                    {detailRecord.limitedEdition && <div><span>Édition</span><strong>Édition limitée</strong></div>}
+                    {detailRecord.editionNumber && <div><span>Numérotation</span><strong>{detailRecord.editionNumber}</strong></div>}
+                    {detailRecord.specialFeatures && <div className="detail-fact-wide"><span>Particularités</span><strong>{detailRecord.specialFeatures}</strong></div>}
+                  </div>
+                </section>
+                <section className="detail-group detail-copy-group">
+                  <p className="eyebrow">L’EXEMPLAIRE</p>
+                  <div className="detail-owner"><Users size={18}/><span>Dans la collection de</span><strong>{detailRecord.owner || '—'}</strong></div>
+                  {user && <div className="detail-facts detail-admin-facts">
+                    {detailRecord.acquisitionDate && <div><span>Date d’acquisition</span><strong>{detailRecord.acquisitionDate}</strong></div>}
+                    {detailRecord.price && <div><span>Prix d’achat</span><strong>{detailRecord.price} €</strong></div>}
+                    {detailRecord.source && <div><span>Provenance</span><strong>{detailRecord.source}</strong></div>}
+                    {detailRecord.notes && <div className="detail-fact-wide"><span>Notes personnelles</span><strong>{detailRecord.notes}</strong></div>}
+                  </div>}
+                </section>
+              </div>
+            </div>
+            <div className="detail-footer"><span>THE RECORD SANCTUARY</span><button type="button" className="secondary-button" onClick={() => setDetailRecord(null)}>Fermer la fiche</button></div>
+          </section>
+        </div>
+      )}
 
       {addOpen && (
         <div className="modal-backdrop add-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAddOpen(false) }}>
