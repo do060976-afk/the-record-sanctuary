@@ -70,7 +70,30 @@ function App() {
   useEffect(() => {
     if (!db) { setRecordsLoading(false); return }
     return onSnapshot(collection(db, 'records'), snapshot => {
-      const rows = snapshot.docs.map(item => ({ id: item.id, ...item.data() } as VinylRecord))
+      const raw = snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as Record<string, unknown> & { id: string })
+      const albums = new Map(raw.filter(item => item.entityType === 'album').map(item => [String(item.id), item]))
+      const pressings = new Map(raw.filter(item => item.entityType === 'pressing').map(item => [String(item.id), item]))
+      const rows = raw.filter(item => item.entityType !== 'album' && item.entityType !== 'pressing').map(item => {
+        if (item.entityType !== 'copy') return item as unknown as VinylRecord
+        const album = albums.get(String(item.albumId))
+        const pressing = pressings.get(String(item.pressingId))
+        const value = (source: Record<string, unknown> | undefined, key: string) => {
+          const field = source?.[key]
+          return typeof field === 'string' ? field : ''
+        }
+        return {
+          id: item.id, albumId: String(item.albumId || ''), pressingId: String(item.pressingId || ''),
+          albumTitle: value(album, 'title'), artist: value(album, 'mainArtist'),
+          otherArtists: Array.isArray(album?.artists) ? album.artists.filter(name => typeof name === 'string' && name !== value(album, 'mainArtist')).join(', ') : '',
+          albumNotes: value(album, 'notes'), year: value(album, 'firstReleaseYear'), workType: value(album, 'workType'), genre: value(album, 'genre'),
+          label: value(pressing, 'label'), catalogNumber: value(pressing, 'catalogNumber'), country: value(pressing, 'country'),
+          pressingYear: value(pressing, 'year'), barcode: value(pressing, 'barcode'), vinylFormat: value(pressing, 'format'),
+          discCount: value(pressing, 'discCount'), vinylColor: value(pressing, 'color'), limitedEdition: Boolean(pressing?.limitedEdition),
+          editionNumber: value(pressing, 'editionNumber'), specialFeatures: value(pressing, 'specialFeatures'),
+          owner: value(item, 'owner'), acquisitionDate: value(item, 'acquisitionDate'), price: value(item, 'price'),
+          source: value(item, 'source'), notes: value(item, 'notes'),
+        } as VinylRecord
+      })
       rows.sort((a,b) => (a.albumTitle || '').localeCompare(b.albumTitle || '', 'fr'))
       setRecords(rows); setRecordsLoading(false); setRecordsError('')
     }, () => {
@@ -158,19 +181,27 @@ function App() {
     const albumId = stableId(`${albumTitle.trim().toLocaleLowerCase('fr')}|${artist.trim().toLocaleLowerCase('fr')}|${year}`)
     const pressingId = stableId(`${albumId}|${label.trim().toLocaleLowerCase('fr')}|${catalogNumber.trim().toLocaleLowerCase('fr')}|${country.trim().toLocaleLowerCase('fr')}|${pressingYear}|${barcode}`)
     const recordRef = editingId ? doc(db, 'records', editingId) : doc(collection(db, 'records'))
-    const recordData = {
-      albumId, pressingId, copyId: recordRef.id,
-      album: { id: albumId, title: albumTitle.trim(), artists: normalizedArtists, mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), notes: albumNotes.trim() },
-      pressing: { id: pressingId, label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), year: pressingYear, barcode, format: vinylFormat, discCount, color: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(), specialFeatures: specialFeatures.trim() },
-      copy: { id: recordRef.id, owner: owner.trim(), acquisitionDate, price: price.trim(), source: source.trim(), notes: notes.trim() },
-      albumTitle: albumTitle.trim(), artist: artist.trim(), otherArtists: otherArtists.trim(), albumNotes: albumNotes.trim(), year, workType, genre: genre.trim(),
-      label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), pressingYear,
-      vinylFormat, discCount, vinylColor: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(),
-      specialFeatures: specialFeatures.trim(), barcode, owner: owner.trim(), acquisitionDate, price: price.trim(),
+    const albumData = {
+      entityType: 'album', id: albumId, title: albumTitle.trim(), artists: normalizedArtists,
+      mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), notes: albumNotes.trim(),
+      updatedAt: serverTimestamp(), updatedBy: user.uid,
+    }
+    const pressingData = {
+      entityType: 'pressing', id: pressingId, albumId, label: label.trim(), catalogNumber: catalogNumber.trim(),
+      country: country.trim(), year: pressingYear, barcode, format: vinylFormat, discCount,
+      color: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(),
+      specialFeatures: specialFeatures.trim(), updatedAt: serverTimestamp(), updatedBy: user.uid,
+    }
+    const copyData = {
+      entityType: 'copy', albumId, pressingId, owner: owner.trim(), acquisitionDate, price: price.trim(),
       source: source.trim(), notes: notes.trim(), updatedAt: serverTimestamp(), updatedBy: user.uid,
     }
     try {
-      await setDoc(recordRef, { ...recordData, ...(!editingId ? { createdAt: serverTimestamp(), createdBy: user.uid } : {}) }, { merge: true })
+      const batch = writeBatch(db)
+      batch.set(doc(db, 'records', `album_${albumId}`), albumData, { merge: true })
+      batch.set(doc(db, 'records', `pressing_${pressingId}`), pressingData, { merge: true })
+      batch.set(recordRef, { ...copyData, ...(!editingId ? { createdAt: serverTimestamp(), createdBy: user.uid } : {}) }, { merge: true })
+      await batch.commit()
       setAddOpen(false); setEditingId(null)
       setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
@@ -231,9 +262,33 @@ function App() {
         for (const item of chunk) {
           if (!item || typeof item !== 'object') continue
           const id = typeof item.id === 'string' && item.id ? item.id : doc(collection(db, 'records')).id
-          const data = { ...item }
-          delete data.id
-          batch.set(doc(db, 'records', id), { ...data, restoredAt: serverTimestamp(), restoredBy: user.uid }, { merge: true })
+          const mainArtist = typeof item.artist === 'string' ? item.artist : ''
+          const albumTitle = typeof item.albumTitle === 'string' ? item.albumTitle : ''
+          const year = typeof item.year === 'string' ? item.year : ''
+          const albumId = typeof item.albumId === 'string' ? item.albumId : stableId(`${albumTitle.toLocaleLowerCase('fr')}|${mainArtist.toLocaleLowerCase('fr')}|${year}`)
+          const label = typeof item.label === 'string' ? item.label : ''
+          const catalogNumber = typeof item.catalogNumber === 'string' ? item.catalogNumber : ''
+          const country = typeof item.country === 'string' ? item.country : ''
+          const pressingYear = typeof item.pressingYear === 'string' ? item.pressingYear : ''
+          const barcode = typeof item.barcode === 'string' ? item.barcode : ''
+          const pressingId = typeof item.pressingId === 'string' ? item.pressingId : stableId(`${albumId}|${label.toLocaleLowerCase('fr')}|${catalogNumber.toLocaleLowerCase('fr')}|${country.toLocaleLowerCase('fr')}|${pressingYear}|${barcode}`)
+          const otherArtists = typeof item.otherArtists === 'string' ? item.otherArtists.split(/[,;\n]/).map(name => name.trim()).filter(Boolean) : []
+          batch.set(doc(db, 'records', `album_${albumId}`), {
+            entityType: 'album', id: albumId, title: albumTitle, mainArtist, artists: [mainArtist, ...otherArtists],
+            firstReleaseYear: year, workType: item.workType || 'Album', genre: item.genre || '',
+            notes: item.albumNotes || '', restoredAt: serverTimestamp(),
+          }, { merge: true })
+          batch.set(doc(db, 'records', `pressing_${pressingId}`), {
+            entityType: 'pressing', id: pressingId, albumId, label, catalogNumber, country, year: pressingYear, barcode,
+            format: item.vinylFormat || '33 tours', discCount: item.discCount || '1', color: item.vinylColor || '',
+            limitedEdition: Boolean(item.limitedEdition), editionNumber: item.editionNumber || '',
+            specialFeatures: item.specialFeatures || '', restoredAt: serverTimestamp(),
+          }, { merge: true })
+          batch.set(doc(db, 'records', id), {
+            entityType: 'copy', albumId, pressingId, owner: item.owner || '', acquisitionDate: item.acquisitionDate || '',
+            price: item.price || '', source: item.source || '', notes: item.notes || '',
+            restoredAt: serverTimestamp(), restoredBy: user.uid,
+          }, { merge: true })
         }
         await batch.commit()
       }
