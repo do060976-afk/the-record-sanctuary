@@ -207,3 +207,59 @@
  .step-placeholder p{font-size:14px}
  .form-disclaimer{font-size:11px}
 }
+
+
+/* Seconde passe desktop : augmenter nettement la hiérarchie typographique. */
+@media(min-width:701px){
+ .collection-section{padding-top:64px;padding-bottom:58px}
+ .eyebrow{font-size:11px;letter-spacing:2.2px}
+ .dashboard-heading h1{font-size:42px}
+ .dashboard-intro{font-size:16px}
+ .collection-count strong{font-size:44px}
+ .collection-count span{font-size:11px}
+ .overview-card{min-height:140px;padding:22px 26px}
+ .overview-card svg{width:32px;height:32px}
+ .overview-card strong{font-size:36px}
+ .overview-card span{font-size:11px;letter-spacing:1.8px}
+ .collection-filter{min-height:84px}
+ .filter-label{font-size:11px}
+ .collection-filter strong{font-size:21px}
+ .section-subheading h2{font-size:30px}
+ .result-count{font-size:13px}
+ .empty-library{min-height:360px}
+ .empty-library h2{font-size:32px}
+ .empty-library>p:not(.eyebrow){font-size:15px;max-width:560px}
+ .empty-library .visitor-hint{font-size:12px!important}
+ .browse-card{min-height:145px}
+ .browse-card span{font-size:15px}
+ .browse-card small{font-size:12px}
+ .archive-panel{min-height:330px}
+ .archive-copy h2{font-size:35px}
+ .archive-copy>p:not(.eyebrow){font-size:15px}
+ .primary-button{font-size:13px;padding:17px 28px}
+ .footer{font-size:11px}
+ .login-modal{width:min(100%,480px);padding:44px 40px 34px}
+ .login-modal h2{font-size:29px}
+ .modal-copy{font-size:15px}
+ .login-modal label{font-size:12px}
+ .secret-field input{font-size:16px;padding:16px}
+ .add-modal{width:min(100%,860px);padding:42px 52px}
+ .add-modal-head h2,.scan-modal h2{font-size:34px}
+ .add-modal-head>p:last-child{font-size:15px}
+ .wizard-steps{font-size:15px;gap:18px;margin-bottom:32px}
+ .wizard-steps small{font-size:11px}
+ .entry-choice button{min-height:130px}
+ .entry-choice button svg{width:27px;height:27px}
+ .entry-choice button strong{font-size:17px}
+ .entry-choice button small{font-size:13px}
+ .barcode-entry{padding:20px}
+ .barcode-entry label,.field label{font-size:12px}
+ .barcode-input-row input,.field input,.field select{font-size:16px;padding:16px}
+ .barcode-input-row button,.secondary-button{font-size:13px;padding:14px 17px}
+ .field-help,.scan-message{font-size:13px}
+ .form-grid{gap:19px}
+ .step-placeholder{min-height:290px}
+ .step-placeholder h3{font-size:26px}
+ .step-placeholder p{font-size:15px}
+ .form-disclaimer{font-size:12px}
+}
