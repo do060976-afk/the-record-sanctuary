@@ -56,7 +56,7 @@ function App() {
       <section className="collection-section" id="collection">
         <div className="dashboard-heading">
           <div>
-            <p className="eyebrow">{user ? 'PRIVATE ACCESS' : 'A SHARED LOVE OF MUSIC'}</p>
+            <p className="eyebrow">{user ? 'ACCÈS PRIVÉ' : 'UNE PASSION PARTAGÉE POUR LA MUSIQUE'}</p>
             <h1>La collection</h1>
             <p className="dashboard-intro">Tous vos vinyles réunis dans un même sanctuaire.</p>
           </div>
@@ -98,13 +98,13 @@ function App() {
         </div>
 
         <div className="section-subheading">
-          <div><p className="eyebrow">YOUR RECORDS</p><h2>Les disques</h2></div>
+          <div><p className="eyebrow">VOS VINYLES</p><h2>Les disques</h2></div>
           <span className="result-count">0 résultat</span>
         </div>
 
         <div className="empty-library">
           <div className="empty-record"><Disc3 size={42} strokeWidth={1}/></div>
-          <p className="eyebrow">THE FIRST GROOVE</p>
+          <p className="eyebrow">LE PREMIER SILLON</p>
           <h2>Votre collection commence ici.</h2>
           <p>Les pochettes et les fiches de vos vinyles apparaîtront dans cet espace. Chaque disque trouvera sa place dans les archives.</p>
           {user ? <button className="primary-button" disabled><Plus size={17}/> Ajouter un vinyle — bientôt</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
@@ -119,7 +119,7 @@ function App() {
       </section>
 
       <footer className="footer">
-        <span>THE RECORD SANCTUARY</span><i>✦</i><span>A SACRED ARCHIVE OF MUSIC</span>
+        <span>THE RECORD SANCTUARY</span><i>✦</i><span>LES ARCHIVES SACRÉES DE LA MUSIQUE</span>
       </footer>
 
       {loginOpen && (
@@ -127,7 +127,7 @@ function App() {
           <section className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
             <button className="close-modal" onClick={() => setLoginOpen(false)} aria-label="Fermer"><X size={18} /></button>
             <div className="modal-symbol">✠</div>
-            <p className="eyebrow">RESTRICTED AREA</p>
+            <p className="eyebrow">ZONE RÉSERVÉE</p>
             <h2 id="login-title">Accès administrateur</h2>
             <p className="modal-copy">Saisis ton code secret pour ouvrir les archives.</p>
             <form onSubmit={handleLogin}>
