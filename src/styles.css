@@ -517,3 +517,81 @@
 }
 .field textarea:focus{border-color:var(--gold)}
 .field textarea::placeholder{color:#887b8d}
+
+/* Fiche de consultation publique d'un vinyle */
+.record-view{
+  display:inline-flex;align-items:center;gap:8px;margin:12px 0 2px;padding:9px 12px;
+  border:1px solid rgba(195,154,99,.48);background:rgba(195,154,99,.08);
+  color:#e8d1ad;font-size:11px;letter-spacing:.5px;cursor:pointer;
+}
+.record-view:hover{background:rgba(91,51,103,.35);border-color:var(--gold);color:var(--ivory)}
+.record-photo-gallery button{
+  display:block;width:48px;height:48px;padding:0;border:1px solid rgba(195,154,99,.3);
+  background:#08070b;overflow:hidden;cursor:pointer;
+}
+.record-photo-gallery button img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.record-photo-gallery button:hover img{transform:scale(1.08)}
+.detail-backdrop{z-index:25;overflow-y:auto;align-items:start;padding:24px 16px}
+.detail-modal{
+  position:relative;width:min(100%,1120px);margin:auto;padding:36px clamp(22px,4vw,48px) 25px;
+  border:1px solid rgba(195,154,99,.58);background:linear-gradient(145deg,#21142a,#100d14 58%,#17101c);
+  box-shadow:0 25px 100px #000,inset 0 0 55px rgba(100,48,120,.09);
+}
+.detail-modal:before{content:"";position:absolute;inset:7px;border:1px solid rgba(195,154,99,.13);pointer-events:none}
+.detail-close{position:absolute;top:17px;right:17px}
+.detail-heading{text-align:center;padding:0 35px 24px;border-bottom:1px solid var(--line)}
+.detail-heading h2{font-family:Cinzel,serif;font-size:clamp(28px,4vw,42px);font-weight:400;line-height:1.2;color:var(--ivory);margin:7px 0}
+.detail-artist{font-size:16px;line-height:1.6;color:#d0aa78;margin:0}
+.detail-main{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.22fr);gap:30px;padding:28px 0}
+.detail-visual{min-width:0}
+.detail-main-photo{display:block;width:100%;max-height:520px;aspect-ratio:1/1;object-fit:contain;background:rgba(5,4,8,.75);border:1px solid rgba(195,154,99,.22)}
+.detail-photo-caption{font-size:12px;color:var(--muted);text-align:center;margin:9px 0 12px}
+.detail-thumbnails{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.detail-thumbnails button{width:64px;height:64px;padding:3px;border:1px solid rgba(195,154,99,.25);background:#09070d;cursor:pointer}
+.detail-thumbnails button.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.detail-thumbnails img{width:100%;height:100%;object-fit:cover;display:block}
+.detail-no-photo{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;border:1px solid rgba(195,154,99,.2);background:rgba(5,4,8,.5);color:#c39a63}
+.detail-no-photo span{font-size:12px;color:var(--muted)}
+.detail-information{min-width:0;display:flex;flex-direction:column;gap:18px}
+.detail-group{padding:18px;border:1px solid rgba(195,154,99,.2);background:rgba(9,7,12,.42)}
+.detail-group>.eyebrow{margin:0 0 14px;color:var(--gold)}
+.detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 20px}
+.detail-facts>div{min-width:0;display:flex;flex-direction:column;gap:5px}
+.detail-facts span{font-size:11px;color:var(--muted);letter-spacing:.3px}
+.detail-facts strong{font-size:14px;line-height:1.5;color:var(--ivory);font-weight:500;overflow-wrap:anywhere}
+.detail-fact-wide{grid-column:1/-1}
+.detail-description{margin:15px 0 0;padding-top:13px;border-top:1px solid rgba(195,154,99,.16);font-size:13px;line-height:1.8;color:#c9bdcc;white-space:pre-wrap}
+.detail-owner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#c39a63}
+.detail-owner span{font-size:12px;color:var(--muted)}
+.detail-owner strong{font-family:Cinzel,serif;font-size:17px;font-weight:400;color:var(--ivory)}
+.detail-admin-facts{margin-top:17px;padding-top:15px;border-top:1px solid rgba(195,154,99,.16)}
+.detail-footer{display:flex;justify-content:space-between;align-items:center;gap:15px;padding-top:18px;border-top:1px solid var(--line);color:#a88b68;font-family:Cinzel,serif;font-size:10px;letter-spacing:1.5px}
+.detail-footer .secondary-button{margin:0}
+@media(min-width:701px){
+ .record-view{font-size:12px;padding:10px 14px}
+ .record-photo-gallery button{width:56px;height:56px}
+ .detail-modal{padding:44px 52px 30px}
+ .detail-main{gap:36px;padding:34px 0}
+ .detail-group{padding:22px}
+ .detail-facts{gap:16px 24px}
+ .detail-facts span{font-size:12px}
+ .detail-facts strong{font-size:15px}
+ .detail-description{font-size:14px}
+ .detail-thumbnails button{width:72px;height:72px}
+}
+@media(max-width:700px){
+ .detail-backdrop{padding:8px}
+ .detail-modal{padding:28px 17px 18px}
+ .detail-heading{padding:0 28px 18px}
+ .detail-artist{font-size:13px}
+ .detail-main{grid-template-columns:1fr;gap:18px;padding:20px 0}
+ .detail-main-photo{max-height:360px;aspect-ratio:4/3}
+ .detail-information{gap:12px}
+ .detail-group{padding:14px}
+ .detail-facts{gap:12px}
+ .detail-facts span{font-size:10px}
+ .detail-facts strong{font-size:12px}
+ .detail-footer{font-size:8px}
+ .detail-footer .secondary-button{font-size:11px;padding:9px 11px}
+}
+@media(max-width:390px){.detail-facts{grid-template-columns:1fr}.detail-fact-wide{grid-column:auto}}
