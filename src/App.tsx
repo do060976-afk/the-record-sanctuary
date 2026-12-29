@@ -238,7 +238,7 @@ function App() {
   } else if (browseMode === 'album') {
     browseOptions = records.map(record => record.albumTitle)
   } else if (browseMode === 'genre') {
-    browseOptions = records.flatMap(record => [record.genre, record.subgenre])
+    browseOptions = records.flatMap(record => [record.genre, record.subgenre || ''])
   } else if (browseMode === 'year') {
     browseOptions = records.map(record => record.year)
   }
