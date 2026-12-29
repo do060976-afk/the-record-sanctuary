@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield } from 'lucide-react'
+import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, BarChart3 } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, adminEmail, firebaseConfigured } from './firebase'
 
@@ -54,10 +54,11 @@ function App() {
       </section>
 
       <section className="collection-section" id="collection">
-        <div className="section-heading">
+        <div className="dashboard-heading">
           <div>
-            <p className="eyebrow">{user ? 'PRIVATE ACCESS' : 'THE ARCHIVES'}</p>
-            <h1>{user ? 'Espace administration' : 'La collection'}</h1>
+            <p className="eyebrow">{user ? 'PRIVATE ACCESS' : 'A SHARED LOVE OF MUSIC'}</p>
+            <h1>La collection</h1>
+            <p className="dashboard-intro">Tous vos vinyles réunis dans un même sanctuaire.</p>
           </div>
           <div className="collection-count"><strong>00</strong><span>DISQUES</span></div>
         </div>
@@ -69,17 +70,51 @@ function App() {
           </div>
         )}
 
-        <div className="archive-panel">
-          <div className="archive-copy">
-            <p className="eyebrow">{user ? 'YOUR PRIVATE ARCHIVE' : 'THE ARCHIVE IS SILENT… FOR NOW'}</p>
-            <h2>{user ? 'Le sanctuaire attend son premier disque.' : 'Une collection à découvrir.'}</h2>
-            <p>{user ? 'Le formulaire d’ajout, la recherche par code-barres et les fiches vinyles prendront bientôt place dans cet espace.' : 'Les premiers disques apparaîtront ici dès leur ajout dans l’espace administration.'}</p>
-            {user && <button className="primary-button" disabled><Disc3 size={16} /> Ajouter un vinyle — bientôt</button>}
+        <div className="collection-overview">
+          <article className="overview-card overview-total">
+            <Disc3 size={27} />
+            <strong>00</strong>
+            <span>DISQUES AU TOTAL</span>
+          </article>
+          <article className="overview-card">
+            <Users size={27} />
+            <strong>—</strong>
+            <span>PROPRIÉTAIRES</span>
+          </article>
+          <article className="overview-card">
+            <LibraryBig size={27} />
+            <strong>00</strong>
+            <span>ARTISTES</span>
+          </article>
+        </div>
+
+        <div className="collection-toolbar">
+          <div className="collection-filter">
+            <Disc3 size={21} />
+            <div><span className="filter-label">AFFICHER</span><strong>Toute la collection</strong></div>
+            <ChevronDown size={19} />
           </div>
-          <div className="archive-vinyl" aria-hidden="true">
-            <div className="vinyl-disc"><span /></div>
-            <div className="vinyl-caption">SIDE A · THE BEGINNING</div>
-          </div>
+          <button className="search-shortcut" aria-label="Recherche"><Search size={19}/></button>
+        </div>
+
+        <div className="section-subheading">
+          <div><p className="eyebrow">YOUR RECORDS</p><h2>Les disques</h2></div>
+          <span className="result-count">0 résultat</span>
+        </div>
+
+        <div className="empty-library">
+          <div className="empty-record"><Disc3 size={42} strokeWidth={1}/></div>
+          <p className="eyebrow">THE FIRST GROOVE</p>
+          <h2>Votre collection commence ici.</h2>
+          <p>Les pochettes et les fiches de vos vinyles apparaîtront dans cet espace. Chaque disque trouvera sa place dans les archives.</p>
+          {user ? <button className="primary-button" disabled><Plus size={17}/> Ajouter un vinyle — bientôt</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
+        </div>
+
+        <div className="browse-grid">
+          <article className="browse-card"><Mic2/><span>ARTISTES</span><small>Explorer par artiste</small></article>
+          <article className="browse-card"><LibraryBig/><span>ALBUMS</span><small>Explorer les albums</small></article>
+          <article className="browse-card"><Disc3/><span>GENRES</span><small>Explorer les genres</small></article>
+          <article className="browse-card"><CalendarDays/><span>ANNÉES</span><small>Explorer par année</small></article>
         </div>
       </section>
 
