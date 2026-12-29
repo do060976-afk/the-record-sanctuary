@@ -284,7 +284,7 @@
 .ring-two{width:min(43vw,480px);border-color:rgba(144,83,159,.16)}
 .cover-line{position:absolute;left:50%;top:0;bottom:0;width:1px;background:linear-gradient(transparent,rgba(195,154,99,.13),transparent)}
 .cover-inner{position:relative;z-index:1;width:min(100%,1000px);padding:38px 30px 58px;text-align:center;display:flex;align-items:center;flex-direction:column}
-.cover-emblem{width:62px;height:62px;border:1px solid rgba(195,154,99,.55);border-radius:50%;display:grid;place-items:center;color:#d0aa78;box-shadow:0 0 0 7px rgba(195,154,99,.035),0 0 45px rgba(126,65,143,.2);.cover-emblem margin-bottom:16px;background:rgba(10,7,13,.52)}
+.cover-emblem{width:62px;height:62px;border:1px solid rgba(195,154,99,.55);border-radius:50%;display:grid;place-items:center;color:#d0aa78;box-shadow:0 0 0 7px rgba(195,154,99,.035),0 0 45px rgba(126,65,143,.2);margin-bottom:16px;background:rgba(10,7,13,.52)}
 .cover-kicker{font-size:11px;letter-spacing:4px;color:#c39a63;margin:0 0 15px}
 .cover-title{font-family:Cinzel,serif;font-size:clamp(44px,6vw,72px);line-height:.98;font-weight:500;letter-spacing:.075em;color:#eee7df;margin:0;text-shadow:0 4px 30px rgba(0,0,0,.8)}
 .cover-title span{color:#c6a0cb;text-shadow:0 0 28px rgba(145,77,160,.25)}
