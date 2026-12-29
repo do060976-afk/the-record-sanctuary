@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -19,7 +19,7 @@ const configured = Boolean(
 const app = configured ? initializeApp(firebaseConfig) : null
 
 export const auth = app ? getAuth(app) : null
-let firestore = null
+let firestore: Firestore | null = null
 if (app) {
   try {
     firestore = initializeFirestore(app, {
