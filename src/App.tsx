@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, setDoc, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
 type VinylRecord = { id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
@@ -231,7 +231,8 @@ function App() {
         for (const item of chunk) {
           if (!item || typeof item !== 'object') continue
           const id = typeof item.id === 'string' && item.id ? item.id : doc(collection(db, 'records')).id
-          const { id: ignoredId, ...data } = item
+          const data = { ...item }
+          delete data.id
           batch.set(doc(db, 'records', id), { ...data, restoredAt: serverTimestamp(), restoredBy: user.uid }, { merge: true })
         }
         await batch.commit()
