@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
-import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
 type VinylRecord = { id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
@@ -179,7 +179,7 @@ function App() {
     setSavingRecord(true); setRecordMessage('')
     const normalizedArtists = [artist.trim(), ...otherArtists.split(/[,;\n]/).map(value => value.trim()).filter(Boolean)]
     const albumId = stableId(`${albumTitle.trim().toLocaleLowerCase('fr')}|${artist.trim().toLocaleLowerCase('fr')}|${year}`)
-    const pressingId = stableId(`${albumId}|${label.trim().toLocaleLowerCase('fr')}|${catalogNumber.trim().toLocaleLowerCase('fr')}|${country.trim().toLocaleLowerCase('fr')}|${pressingYear}|${barcode}`)
+    const pressingId = stableId(`${albumId}|${label.trim().toLocaleLowerCase('fr')}|${catalogNumber.trim().toLocaleLowerCase('fr')}|${country.trim().toLocaleLowerCase('fr')}|${pressingYear}|${barcode}|${vinylFormat}|${discCount}|${vinylColor.trim().toLocaleLowerCase('fr')}|${limitedEdition}|${editionNumber.trim()}|${specialFeatures.trim().toLocaleLowerCase('fr')}`)
     const recordRef = editingId ? doc(db, 'records', editingId) : doc(collection(db, 'records'))
     const albumData = {
       entityType: 'album', id: albumId, title: albumTitle.trim(), artists: normalizedArtists,
@@ -256,9 +256,9 @@ function App() {
         setRestoreMessage('Import annulé.')
         return
       }
-      for (let offset = 0; offset < parsed.records.length; offset += 400) {
+      for (let offset = 0; offset < parsed.records.length; offset += 150) {
         const batch = writeBatch(db)
-        const chunk = parsed.records.slice(offset, offset + 400)
+        const chunk = parsed.records.slice(offset, offset + 150)
         for (const item of chunk) {
           if (!item || typeof item !== 'object') continue
           const id = typeof item.id === 'string' && item.id ? item.id : doc(collection(db, 'records')).id
@@ -271,7 +271,7 @@ function App() {
           const country = typeof item.country === 'string' ? item.country : ''
           const pressingYear = typeof item.pressingYear === 'string' ? item.pressingYear : ''
           const barcode = typeof item.barcode === 'string' ? item.barcode : ''
-          const pressingId = typeof item.pressingId === 'string' ? item.pressingId : stableId(`${albumId}|${label.toLocaleLowerCase('fr')}|${catalogNumber.toLocaleLowerCase('fr')}|${country.toLocaleLowerCase('fr')}|${pressingYear}|${barcode}`)
+          const pressingId = typeof item.pressingId === 'string' ? item.pressingId : stableId(`${albumId}|${label.toLocaleLowerCase('fr')}|${catalogNumber.toLocaleLowerCase('fr')}|${country.toLocaleLowerCase('fr')}|${pressingYear}|${barcode}|${item.vinylFormat || '33 tours'}|${item.discCount || '1'}|${String(item.vinylColor || '').toLocaleLowerCase('fr')}|${Boolean(item.limitedEdition)}|${item.editionNumber || ''}|${String(item.specialFeatures || '').toLocaleLowerCase('fr')}`)
           const otherArtists = typeof item.otherArtists === 'string' ? item.otherArtists.split(/[,;\n]/).map(name => name.trim()).filter(Boolean) : []
           batch.set(doc(db, 'records', `album_${albumId}`), {
             entityType: 'album', id: albumId, title: albumTitle, mainArtist, artists: [mainArtist, ...otherArtists],
