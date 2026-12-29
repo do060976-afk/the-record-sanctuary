@@ -93,15 +93,21 @@ function App() {
 
   return (
     <main className="app-shell">
-      <section className="cover" aria-label="The Record Sanctuary">
-        <img className="cover-art" src="./record-sanctuary-hero.webp" alt="" aria-hidden="true" />
-        <div className="cover-hotspots" aria-label="Navigation de la page d’accueil">
-          <button className="hotspot hotspot-collection" onClick={goToCollection} aria-label="La collection" />
-          <button className="hotspot hotspot-search" onClick={goToCollection} aria-label="Recherche" />
-          <button className="hotspot hotspot-admin" onClick={() => { setLoginOpen(true); setError('') }} aria-label="Administration" />
-          <button className="hotspot hotspot-explore" onClick={goToCollection} aria-label="Explorer la collection" />
+      <header className="cover" aria-label="The Record Sanctuary">
+        <div className="cover-atmosphere" aria-hidden="true"><span className="cover-ring ring-one"/><span className="cover-ring ring-two"/><span className="cover-line"/></div>
+        <div className="cover-inner">
+          <div className="cover-emblem" aria-hidden="true"><Disc3 size={48} strokeWidth={1}/></div>
+          <p className="cover-kicker">LES ARCHIVES DU ROCK ET DU METAL</p>
+          <h1 className="cover-title">THE RECORD<br/><span>SANCTUARY</span></h1>
+          <p className="cover-tagline">Une collection. Des milliers de sillons. Une passion sans compromis.</p>
+          <nav className="cover-navigation" aria-label="Navigation principale">
+            <button onClick={goToCollection}><Disc3 size={16}/> La collection</button>
+            <button onClick={goToCollection}><Search size={16}/> Explorer</button>
+            <button onClick={() => { setLoginOpen(true); setError('') }}><LockKeyhole size={15}/> Administration</button>
+          </nav>
         </div>
-      </section>
+        <div className="cover-bottom-rule" aria-hidden="true"><span>VINYL · HARD ROCK · HEAVY METAL</span><i>✦</i><span>EST. FOR THE LOVE OF MUSIC</span></div>
+      </header>
 
       <section className="collection-section" id="collection">
         <div className="dashboard-heading">
