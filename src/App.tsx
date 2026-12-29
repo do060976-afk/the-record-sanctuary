@@ -238,10 +238,12 @@ function App() {
           try {
             const found = await detector.detect(videoRef.current)
             if (found[0]?.rawValue) {
-              setBarcode(found[0].rawValue)
-              setScanMessage('Code-barres détecté. Tu peux poursuivre avec cette référence.')
+              const detectedCode = found[0].rawValue
+              setBarcode(detectedCode)
+              setScanMessage('Code-barres détecté. Recherche automatique de cette édition…')
               stopCamera()
               setScanOpen(false)
+              void searchBarcode(detectedCode)
               return
             }
           } catch { /* image momentanément illisible */ }
@@ -256,8 +258,8 @@ function App() {
     return () => { active = false; window.clearTimeout(timer); stopCamera() }
   }, [scanOpen])
 
-  async function searchBarcode() {
-    const code = barcode.replace(/\\D/g, '')
+  async function searchBarcode(scannedCode?: string) {
+    const code = (scannedCode || barcode).replace(/\\D/g, '')
     if (!code) { setMusicBrainzMessage('Saisis ou scanne un code-barres avant de lancer la recherche.'); return }
     setMusicBrainzLoading(true)
     setMusicBrainzResults([])
