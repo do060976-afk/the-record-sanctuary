@@ -628,7 +628,6 @@ function App() {
   }
 
   const printCollection = () => window.print()
-  const groupedAlbums = Array.from(new Map(filteredRecords.map(record => [record.albumId || stableId(`${record.artist}|${record.albumTitle}`), record])).values())
   const duplicateBarcodeGroups = Object.entries(records.reduce<Record<string, number>>((acc, record) => { if (record.barcode.trim()) acc[record.barcode.trim()] = (acc[record.barcode.trim()] || 0) + 1; return acc }, {})).filter(([, count]) => count > 1)
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
@@ -648,6 +647,8 @@ function App() {
     if (sortBy === 'pressing-desc') return (Number(b.pressingYear) || 0) - (Number(a.pressingYear) || 0) || compareText(a.artist || '', b.artist || '')
     return compareText(a.owner || '', b.owner || '') || compareText(a.artist || '', b.artist || '')
   })
+
+  const groupedAlbums = Array.from(new Map(filteredRecords.map(record => [record.albumId || stableId(`${record.artist}|${record.albumTitle}`), record])).values())
 
   let browseOptions: string[] = []
   if (browseMode === 'artist') {
