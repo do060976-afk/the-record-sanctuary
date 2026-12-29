@@ -349,3 +349,18 @@
  .pressing-intro p{font-size:13px}
  .limited-option{font-size:14px;min-height:54px}
 }
+
+
+/* Collection réelle : cartes de disques */
+.record-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.record-card{position:relative;display:flex;align-items:center;gap:16px;min-width:0;padding:17px;border:1px solid rgba(195,154,99,.25);background:linear-gradient(120deg,rgba(42,27,48,.75),rgba(12,10,15,.9))}
+.record-card-disc{width:66px;height:66px;flex:0 0 66px;border:1px solid rgba(195,154,99,.28);border-radius:50%;display:grid;place-items:center;color:#c39a63;background:radial-gradient(circle,#302039 0 12%,#09070b 13% 48%,#382641 49% 51%,#0a080c 52%)}
+.record-card-info{min-width:0;flex:1}
+.record-card-info h3{font-family:Cinzel,serif;font-size:17px;font-weight:500;color:var(--ivory);margin:0 0 5px;overflow-wrap:anywhere}
+.record-artist{font-size:13px;color:#d0aa78;margin:0 0 5px}
+.record-meta{font-size:10px;color:var(--muted);margin:0 0 8px;line-height:1.5}
+.record-owner{display:inline-block;font-size:9px;letter-spacing:.7px;color:#b9a2c2;border:1px solid rgba(144,83,159,.28);padding:4px 7px}
+.record-delete{align-self:flex-start;border:0;background:transparent;color:#9e879f;padding:5px}
+.record-delete:hover{color:#e6a1a1}
+.add-another{display:flex;align-items:center;gap:9px;margin:18px auto 0}
+@media(max-width:700px){.record-list{grid-template-columns:1fr;gap:9px}.record-card{padding:13px;gap:12px}.record-card-disc{width:54px;height:54px;flex-basis:54px}.record-card-info h3{font-size:15px}.record-meta{font-size:9px}}
