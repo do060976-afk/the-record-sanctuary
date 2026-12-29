@@ -161,3 +161,49 @@
 .scan-target{position:absolute;left:10%;right:10%;top:38%;height:24%;border:2px solid #d5b078;box-shadow:0 0 0 100vmax rgba(0,0,0,.24);pointer-events:none}
 .scan-modal .secondary-button{margin-top:15px}
 @media(max-width:600px){.add-backdrop{padding:10px 8px;align-items:start}.add-modal{padding:28px 17px 24px}.entry-choice{gap:8px}.entry-choice button{min-height:94px}.form-grid{grid-template-columns:1fr;gap:12px}.field.full{grid-column:auto}.wizard-steps{gap:7px}.wizard-steps i{width:18px}.barcode-input-row{flex-direction:column}.barcode-input-row button{min-height:42px}.add-modal-head>p:last-child{margin-bottom:17px}}
+
+
+/* Lisibilité renforcée sur ordinateur — les réglages mobiles restent inchangés. */
+@media(min-width:701px){
+ .dashboard-intro{font-size:14px}
+ .collection-count strong{font-size:40px}
+ .collection-count span{font-size:10px;letter-spacing:2px}
+ .overview-card{min-height:126px;padding:20px 23px;column-gap:16px}
+ .overview-card strong{font-size:32px}
+ .overview-card span{font-size:10px;letter-spacing:1.6px}
+ .collection-filter{min-height:76px;padding:15px 21px}
+ .filter-label{font-size:10px;letter-spacing:2px}
+ .collection-filter strong{font-size:19px}
+ .section-subheading h2{font-size:27px}
+ .result-count{font-size:12px}
+ .empty-library{min-height:330px}
+ .empty-library>p:not(.eyebrow){font-size:14px;line-height:1.85}
+ .empty-library h2{font-size:29px}
+ .browse-card{min-height:130px;gap:10px}
+ .browse-card svg{width:26px;height:26px}
+ .browse-card span{font-size:14px}
+ .browse-card small{font-size:11px}
+ .setup-notice{padding:17px 19px}
+ .setup-notice strong,.setup-notice p{font-size:14px}
+ .archive-copy h2{font-size:32px}
+ .archive-copy>p:not(.eyebrow){font-size:14px}
+ .archive-copy .eyebrow{font-size:11px}
+ .primary-button{font-size:12px;padding:16px 25px}
+ .footer{font-size:10px}
+ .login-modal h2{font-size:27px}
+ .modal-copy{font-size:14px}
+ .login-modal label{font-size:11px}
+ .secret-field input{font-size:15px}
+ .add-modal-head>p:last-child{font-size:14px}
+ .wizard-steps{font-size:14px;gap:15px}
+ .wizard-steps small{font-size:10px}
+ .entry-choice button{min-height:116px}
+ .entry-choice button strong{font-size:15px}
+ .entry-choice button small{font-size:12px}
+ .barcode-entry label,.field label{font-size:11px}
+ .barcode-input-row input,.field input,.field select{font-size:15px;padding:14px 15px}
+ .field-help,.scan-message{font-size:12px}
+ .step-placeholder h3{font-size:23px}
+ .step-placeholder p{font-size:14px}
+ .form-disclaimer{font-size:11px}
+}
