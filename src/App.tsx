@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
@@ -7,7 +7,7 @@ type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
 type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
 type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
-type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number; replaceUrl?: string; replaceIndex?: number }
+type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number; selection: { x: number; y: number; width: number; height: number }; replaceUrl?: string; replaceIndex?: number }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
@@ -128,6 +128,9 @@ function App() {
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoMessage, setPhotoMessage] = useState('')
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
+  const cropStageRef = useRef<HTMLDivElement>(null)
+  const cropImageRef = useRef<HTMLImageElement>(null)
+  const cropStartRef = useRef<{ x: number; y: number } | null>(null)
   const [records, setRecords] = useState<VinylRecord[]>([])
   const [recordsLoading, setRecordsLoading] = useState(true)
   const [recordsError, setRecordsError] = useState('')
@@ -281,7 +284,7 @@ function App() {
     if (selected.some(file => !file.type.startsWith('image/'))) { setPhotoMessage('Choisis uniquement des fichiers image.'); return }
     const first = selected[0]
     const reader = new FileReader()
-    reader.onload = () => setCropDraft({ kind, files: selected, index: 0, imageUrl: String(reader.result), zoom: 1, offsetX: 50, offsetY: 50, rotation: 0 })
+    reader.onload = () => setCropDraft({ kind, files: selected, index: 0, imageUrl: String(reader.result), zoom: 1, offsetX: 50, offsetY: 50, rotation: 0, selection: { x: 0, y: 0, width: 1, height: 1 } })
     reader.onerror = () => setPhotoMessage('Impossible de lire cette image.')
     reader.readAsDataURL(first)
   }
@@ -291,12 +294,50 @@ function App() {
       const response = await fetch(url)
       const blob = await response.blob()
       const file = new File([blob], 'photo-a-recadrer.jpg', { type: blob.type || 'image/jpeg' })
-      setCropDraft({ kind, files: [file], index: 0, imageUrl: url, zoom: 1, offsetX: 50, offsetY: 50, rotation: 0, replaceUrl: url, replaceIndex: photoIndex })
+      setCropDraft({ kind, files: [file], index: 0, imageUrl: url, zoom: 1, offsetX: 50, offsetY: 50, rotation: 0, selection: { x: 0, y: 0, width: 1, height: 1 }, replaceUrl: url, replaceIndex: photoIndex })
     } catch {
       setPhotoMessage('Impossible d’ouvrir cette photo pour la modifier.')
     }
   }
 
+  function cropPointerPoint(event: ReactPointerEvent<HTMLDivElement>) {
+    const stage = cropStageRef.current
+    const image = cropImageRef.current
+    if (!stage || !image || !cropDraft) return null
+    const rect = stage.getBoundingClientRect()
+    const sourceWidth = Math.abs(cropDraft.rotation % 180) === 90 ? image.naturalHeight : image.naturalWidth
+    const sourceHeight = Math.abs(cropDraft.rotation % 180) === 90 ? image.naturalWidth : image.naturalHeight
+    if (!sourceWidth || !sourceHeight) return null
+    const fit = Math.min(rect.width / sourceWidth, rect.height / sourceHeight)
+    const displayWidth = sourceWidth * fit
+    const displayHeight = sourceHeight * fit
+    const left = rect.left + (rect.width - displayWidth) / 2
+    const top = rect.top + (rect.height - displayHeight) / 2
+    return { x: Math.max(0, Math.min(1, (event.clientX - left) / displayWidth)), y: Math.max(0, Math.min(1, (event.clientY - top) / displayHeight)) }
+  }
+
+  function beginCropSelection(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!cropDraft || photoUploading) return
+    const point = cropPointerPoint(event)
+    if (!point) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    cropStartRef.current = point
+    setCropDraft(d => d ? { ...d, selection: { x: point.x, y: point.y, width: 0.001, height: 0.001 } } : d)
+  }
+
+  function moveCropSelection(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = cropStartRef.current
+    if (!start) return
+    const point = cropPointerPoint(event)
+    if (!point) return
+    const x = Math.min(start.x, point.x)
+    const y = Math.min(start.y, point.y)
+    const width = Math.max(0.001, Math.abs(point.x - start.x))
+    const height = Math.max(0.001, Math.abs(point.y - start.y))
+    setCropDraft(d => d ? { ...d, selection: { x, y, width: Math.min(width, 1 - x), height: Math.min(height, 1 - y) } } : d)
+  }
+
+  function endCropSelection() { cropStartRef.current = null }
   async function acceptPhotoCrop() {
     if (!cropDraft) return
     const draft = cropDraft
@@ -313,14 +354,15 @@ function App() {
       rctx.translate(rotated.width / 2, rotated.height / 2)
       rctx.rotate(draft.rotation * Math.PI / 180)
       rctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2)
-      // Même algorithme que la Geekothèque : on conserve le ratio d'origine.
-      const cropWidth = rotated.width / draft.zoom
-      const cropHeight = rotated.height / draft.zoom
-      const sx = (rotated.width - cropWidth) * draft.offsetX / 100
-      const sy = (rotated.height - cropHeight) * draft.offsetY / 100
+      // Le cadre dessiné définit directement la zone conservée dans l'image tournée.
+      const sx = Math.max(0, Math.min(rotated.width - 1, draft.selection.x * rotated.width))
+      const sy = Math.max(0, Math.min(rotated.height - 1, draft.selection.y * rotated.height))
+      const cropWidth = Math.max(1, Math.min(rotated.width - sx, draft.selection.width * rotated.width))
+      const cropHeight = Math.max(1, Math.min(rotated.height - sy, draft.selection.height * rotated.height))
+      const scale = Math.min(1, 1280 / Math.max(cropWidth, cropHeight))
       const output = document.createElement('canvas')
-      output.width = rotated.width
-      output.height = rotated.height
+      output.width = Math.max(1, Math.round(cropWidth * scale))
+      output.height = Math.max(1, Math.round(cropHeight * scale))
       const ctx = output.getContext('2d')
       if (!ctx) throw new Error('Recadrage indisponible sur cet appareil.')
       ctx.drawImage(rotated, sx, sy, cropWidth, cropHeight, 0, 0, output.width, output.height)
@@ -736,7 +778,7 @@ function App() {
           </section>
         </div>
       )}
-      {cropDraft && <div className="modal-backdrop crop-backdrop"><section className="crop-modal geek-crop-modal" role="dialog" aria-modal="true" aria-labelledby="crop-title"><div className="crop-modal-heading"><div><p className="eyebrow">ATELIER PHOTOGRAPHIQUE · {cropDraft.index+1}/{cropDraft.files.length}</p><h2 id="crop-title">✂️ Recadrer et améliorer la photo</h2></div><button type="button" className="close-modal" onClick={()=>setCropDraft(null)} aria-label="Annuler"><X size={19}/></button></div><div className="geek-crop-preview"><img src={cropDraft.imageUrl} alt="Aperçu du recadrage" style={{transform:`rotate(${cropDraft.rotation}deg) scale(${cropDraft.zoom})`,objectPosition:`${cropDraft.offsetX}% ${cropDraft.offsetY}%`}}/></div><div className="geek-crop-controls"><label>Zoom <strong>{cropDraft.zoom.toFixed(1)}×</strong><input type="range" min="1" max="3" step=".1" value={cropDraft.zoom} onChange={e=>setCropDraft(d=>d?{...d,zoom:Number(e.target.value)}:d)}/></label><label>Horizontal <strong>{Math.round(cropDraft.offsetX)}%</strong><input type="range" min="0" max="100" value={cropDraft.offsetX} onChange={e=>setCropDraft(d=>d?{...d,offsetX:Number(e.target.value)}:d)}/></label><label>Vertical <strong>{Math.round(cropDraft.offsetY)}%</strong><input type="range" min="0" max="100" value={cropDraft.offsetY} onChange={e=>setCropDraft(d=>d?{...d,offsetY:Number(e.target.value)}:d)}/></label><div className="geek-crop-tools"><button type="button" onClick={()=>setCropDraft(d=>d?{...d,rotation:d.rotation-90}:d)}>↶ Rotation</button><button type="button" onClick={()=>setCropDraft(d=>d?{...d,rotation:d.rotation+90}:d)}>↷ Rotation</button><button type="button" onClick={()=>setCropDraft(d=>d?{...d,zoom:1.15,offsetX:50,offsetY:50}:d)}>✨ Cadrage automatique</button><button type="button" onClick={()=>setCropDraft(d=>d?{...d,zoom:1,offsetX:50,offsetY:50,rotation:0}:d)}>Réinitialiser</button></div></div><div className="geek-crop-footer"><button type="button" className="secondary-button" onClick={()=>setCropDraft(null)}>Annuler</button><button type="button" className="primary-button" disabled={photoUploading} onClick={()=>void acceptPhotoCrop()}>{photoUploading?'Préparation…':cropDraft.index+1<cropDraft.files.length?'Valider et suivante':'Appliquer le cadrage'}</button></div></section></div>}
+      {cropDraft && <div className="modal-backdrop crop-backdrop"><section className="crop-modal geek-crop-modal" role="dialog" aria-modal="true" aria-labelledby="crop-title"><div className="crop-modal-heading"><div><p className="eyebrow">ATELIER PHOTOGRAPHIQUE · {cropDraft.index+1}/{cropDraft.files.length}</p><h2 id="crop-title">✂️ Dessiner le cadre de recadrage</h2><p className="crop-instruction">Fais glisser le doigt ou la souris sur la photo pour sélectionner la zone à conserver.</p></div><button type="button" className="close-modal" onClick={()=>setCropDraft(null)} aria-label="Annuler"><X size={19}/></button></div><div ref={cropStageRef} className="geek-crop-preview crop-drawing-stage" onPointerDown={beginCropSelection} onPointerMove={moveCropSelection} onPointerUp={endCropSelection} onPointerCancel={endCropSelection}><img ref={cropImageRef} src={cropDraft.imageUrl} alt="Photo à recadrer" draggable={false} style={{transform:`rotate(${cropDraft.rotation}deg)`}}/><div className="crop-selection-frame" style={{left:`${cropDraft.selection.x*100}%`,top:`${cropDraft.selection.y*100}%`,width:`${cropDraft.selection.width*100}%`,height:`${cropDraft.selection.height*100}%`}}><span>ZONE CONSERVÉE</span></div></div><div className="geek-crop-controls"><div className="geek-crop-tools"><button type="button" onClick={()=>setCropDraft(d=>d?{...d,rotation:d.rotation-90,selection:{x:0,y:0,width:1,height:1}}:d)}>↶ Rotation</button><button type="button" onClick={()=>setCropDraft(d=>d?{...d,rotation:d.rotation+90,selection:{x:0,y:0,width:1,height:1}}:d)}>↷ Rotation</button><button type="button" onClick={()=>setCropDraft(d=>d?{...d,selection:{x:.1,y:.1,width:.8,height:.8}}:d)}>✨ Cadrage automatique</button><button type="button" onClick={()=>setCropDraft(d=>d?{...d,selection:{x:0,y:0,width:1,height:1},rotation:0}:d)}>Tout réinitialiser</button></div><p className="crop-selection-help">Tu peux redessiner le cadre autant de fois que nécessaire. Le cadre peut être horizontal, vertical ou carré.</p></div><div className="geek-crop-footer"><button type="button" className="secondary-button" onClick={()=>setCropDraft(null)}>Annuler</button><button type="button" className="primary-button" disabled={photoUploading} onClick={()=>void acceptPhotoCrop()}>{photoUploading?"Préparation…":cropDraft.index+1<cropDraft.files.length?"Valider et suivante":"Appliquer le cadrage"}</button></div></section></div>}
       {scanOpen && <div className="modal-backdrop scan-backdrop"><section className="scan-modal" role="dialog" aria-modal="true"><button className="close-modal" onClick={()=>setScanOpen(false)} aria-label="Fermer"><X size={19}/></button><p className="eyebrow">LECTURE OPTIQUE</p><h2>Scanner le code-barres</h2><div className="camera-frame"><video ref={videoRef} muted playsInline/><div className="scan-target"/></div><p className="field-help">{scanMessage || 'Place le code-barres dans le cadre. La caméra arrière sera utilisée si disponible.'}</p><button className="secondary-button" onClick={()=>setScanOpen(false)}>Fermer le scanner</button></section></div>}
       {loginOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setLoginOpen(false)}}><section className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><button className="close-modal" onClick={()=>setLoginOpen(false)} aria-label="Fermer"><X size={18}/></button><div className="modal-symbol">✠</div><p className="eyebrow">ZONE RÉSERVÉE</p><h2 id="login-title">Accès administrateur</h2><p className="modal-copy">Saisis ton code secret pour ouvrir les archives.</p><form onSubmit={handleLogin}><label htmlFor="admin-secret">CODE SECRET</label><div className="secret-field"><input id="admin-secret" type={showSecret?'text':'password'} value={secret} onChange={e=>setSecret(e.target.value)} placeholder="Ton code secret" autoComplete="current-password" required/><button type="button" onClick={()=>setShowSecret(v=>!v)} aria-label={showSecret?'Masquer le code':'Afficher le code'}>{showSecret?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>{error&&<p className="error-message">{error}</p>}<button className="primary-button full-width" type="submit" disabled={busy||!secret}><LockKeyhole size={16}/>{busy?'Vérification…':'Déverrouiller'}</button></form><p className="modal-footnote">Accès réservé à l’administrateur.</p></section></div>}
       {user && <button className="logout-button" onClick={handleLogout}><LogOut size={15}/> Déconnexion</button>}
