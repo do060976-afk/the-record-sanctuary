@@ -7,7 +7,7 @@ type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
 type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
 type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
-type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number; replaceUrl?: string }
+type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number; replaceUrl?: string; replaceIndex?: number }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
@@ -286,12 +286,12 @@ function App() {
     reader.readAsDataURL(first)
   }
 
-  async function editRecordPhoto(kind: PhotoKind, url: string) {
+  async function editRecordPhoto(kind: PhotoKind, url: string, photoIndex?: number) {
     try {
       const response = await fetch(url)
       const blob = await response.blob()
       const file = new File([blob], 'photo-a-recadrer.jpg', { type: blob.type || 'image/jpeg' })
-      setCropDraft({ kind, files: [file], index: 0, imageUrl: url, zoom: 1, offsetX: 50, offsetY: 50, rotation: 0, replaceUrl: url })
+      setCropDraft({ kind, files: [file], index: 0, imageUrl: url, zoom: 1, offsetX: 50, offsetY: 50, rotation: 0, replaceUrl: url, replaceIndex: photoIndex })
     } catch {
       setPhotoMessage('Impossible d’ouvrir cette photo pour la modifier.')
     }
@@ -313,12 +313,14 @@ function App() {
       rctx.translate(rotated.width / 2, rotated.height / 2)
       rctx.rotate(draft.rotation * Math.PI / 180)
       rctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2)
+      // Même algorithme que la Geekothèque : on conserve le ratio d'origine.
       const cropWidth = rotated.width / draft.zoom
       const cropHeight = rotated.height / draft.zoom
       const sx = (rotated.width - cropWidth) * draft.offsetX / 100
       const sy = (rotated.height - cropHeight) * draft.offsetY / 100
       const output = document.createElement('canvas')
-      output.width = rotated.width; output.height = rotated.height
+      output.width = rotated.width
+      output.height = rotated.height
       const ctx = output.getContext('2d')
       if (!ctx) throw new Error('Recadrage indisponible sur cet appareil.')
       ctx.drawImage(rotated, sx, sy, cropWidth, cropHeight, 0, 0, output.width, output.height)
@@ -331,9 +333,16 @@ function App() {
       setPhotos(current => {
         const next = { ...current }
         if (draft.replaceUrl) {
-          if (draft.kind === 'labels' || draft.kind === 'additional') next[draft.kind] = (current[draft.kind] || []).map(item => item === draft.replaceUrl ? dataUrl : item)
-          else next[draft.kind] = dataUrl
+          if (draft.kind === 'labels' || draft.kind === 'additional') {
+            const existing = [...(current[draft.kind] || [])]
+            const targetIndex = draft.replaceIndex ?? existing.findIndex(item => item === draft.replaceUrl)
+            if (targetIndex >= 0 && targetIndex < existing.length) existing[targetIndex] = dataUrl
+            next[draft.kind] = existing
+          } else {
+            next[draft.kind] = dataUrl
+          }
           if (current.cover === draft.replaceUrl) next.cover = dataUrl
+          setPhotoMessage('Photo remplacée dans la fiche. Enregistre la fiche pour conserver la modification.')
         } else if (draft.kind === 'labels' || draft.kind === 'additional') next[draft.kind] = [...(current[draft.kind] || []), dataUrl]
         else next[draft.kind] = dataUrl
         if (!next.cover) next.cover = dataUrl
@@ -707,7 +716,7 @@ function App() {
                   {(['labels','additional'] as const).map(kind => <div className="photo-slot" key={kind}>
                     <strong>{kind==='labels'?'Étiquettes':'Photos supplémentaires'}</strong>
                     <div className="photo-source-actions"><label className="photo-pick">Choisir dans les photos<input type="file" accept="image/*" multiple disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label><label className="photo-pick photo-camera-pick">Prendre une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label></div>
-                    <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>void editRecordPhoto(kind,url)} aria-label="Modifier la photo">✎</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
+                    <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>void editRecordPhoto(kind,url, (photos[kind] || []).indexOf(url))} aria-label="Modifier la photo">✎</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
                   </div>)}
                 </div>
                 {photoUploading && <p className="photo-status">Téléversement en cours…</p>}
