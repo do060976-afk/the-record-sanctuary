@@ -379,3 +379,8 @@
 .record-extra{margin:8px 0 0;line-height:1.7;overflow-wrap:anywhere}
 .no-results{text-align:center;padding:35px 12px;color:var(--muted);font-size:13px}
 @media(max-width:700px){.collection-controls{grid-template-columns:1fr;gap:8px}.owner-select select{font-size:14px}.collection-search{min-height:58px;padding:10px 13px}.record-actions{flex-direction:column}.record-edit{font-size:9px;padding:6px 8px}}
+
+/* Sauvegarde locale de la collection */
+.backup-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:10px 15px;border:1px solid rgba(195,154,99,.42);background:rgba(195,154,99,.09);color:#e8d1ad;font-size:11px;letter-spacing:.3px;white-space:nowrap}
+.backup-button:hover{background:rgba(195,154,99,.17)}
+@media(max-width:700px){.backup-button{width:100%;min-height:48px}}
