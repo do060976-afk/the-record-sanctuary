@@ -3,10 +3,15 @@ import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
-type VinylRecord = { id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
+type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
+type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
+
+const cloudinaryCloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || ''
+const cloudinaryUploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || ''
+const emptyPhotos = (): RecordPhotos => ({ labels: [], additional: [] })
 
 function stableId(value: string) {
   let hash = 2166136261
@@ -48,6 +53,9 @@ function App() {
   const [price, setPrice] = useState('')
   const [source, setSource] = useState('')
   const [notes, setNotes] = useState('')
+  const [photos, setPhotos] = useState<RecordPhotos>(emptyPhotos)
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoMessage, setPhotoMessage] = useState('')
   const [records, setRecords] = useState<VinylRecord[]>([])
   const [recordsLoading, setRecordsLoading] = useState(true)
   const [recordsError, setRecordsError] = useState('')
@@ -94,6 +102,7 @@ function App() {
           editionNumber: value(pressing, 'editionNumber'), specialFeatures: value(pressing, 'specialFeatures'),
           owner: value(item, 'owner'), acquisitionDate: value(item, 'acquisitionDate'), price: value(item, 'price'),
           source: value(item, 'source'), notes: value(item, 'notes'),
+          photos: item.photos && typeof item.photos === 'object' ? item.photos as RecordPhotos : emptyPhotos(),
         } as VinylRecord
       })
       rows.sort((a,b) => (a.albumTitle || '').localeCompare(b.albumTitle || '', 'fr'))
@@ -161,7 +170,7 @@ function App() {
   }
   async function handleLogout() { if (auth) await signOut(auth) }
   const goToCollection = () => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })
-  const openAdd = () => { setAddOpen(true); setAddStep(1); setEntryMode('manual'); setScanMessage('') }
+  const openAdd = () => { setAddOpen(true); setAddStep(1); setEntryMode('manual'); setScanMessage(''); setPhotos(emptyPhotos()); setPhotoMessage(''); setEditingId(null) }
   function openEdit(record: VinylRecord) {
     setEditingId(record.id)
     setAlbumTitle(record.albumTitle || ''); setArtist(record.artist || ''); setOtherArtists(record.otherArtists || ''); setAlbumNotes(record.albumNotes || ''); setYear(record.year || '')
@@ -173,7 +182,51 @@ function App() {
     setSpecialFeatures(record.specialFeatures || ''); setBarcode(record.barcode || '')
     setOwner(record.owner || ''); setAcquisitionDate(record.acquisitionDate || '')
     setPrice(record.price || ''); setSource(record.source || ''); setNotes(record.notes || '')
+    setPhotos(record.photos || emptyPhotos()); setPhotoMessage('')
     setAddStep(1); setEntryMode('manual'); setRecordMessage(''); setAddOpen(true)
+  }
+
+  async function uploadRecordPhotos(kind: 'front' | 'back' | 'disc' | 'labels' | 'additional', files: FileList | null) {
+    if (!files?.length) return
+    if (!cloudinaryCloudName || !cloudinaryUploadPreset) {
+      setPhotoMessage('Le stockage photo n’est pas encore configuré. Ajoute les deux variables Cloudinary dans les paramètres GitHub Actions.')
+      return
+    }
+    setPhotoUploading(true); setPhotoMessage('Envoi des photographies…')
+    try {
+      const uploaded: string[] = []
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith('image/')) throw new Error('Choisis uniquement des fichiers image.')
+        if (file.size > 10 * 1024 * 1024) throw new Error('Chaque photo doit peser 10 Mo maximum.')
+        const body = new FormData()
+        body.append('file', file)
+        body.append('upload_preset', cloudinaryUploadPreset)
+        const response = await fetch('https://api.cloudinary.com/v1_1/' + cloudinaryCloudName + '/image/upload', { method: 'POST', body })
+        const result = await response.json() as { secure_url?: string; error?: { message?: string } }
+        if (!response.ok || !result.secure_url) throw new Error(result.error?.message || 'Échec de l’envoi vers le stockage photo.')
+        uploaded.push(result.secure_url)
+      }
+      setPhotos(current => {
+        const next = { ...current }
+        if (kind === 'labels' || kind === 'additional') next[kind] = [...(current[kind] || []), ...uploaded]
+        else next[kind] = uploaded[uploaded.length - 1]
+        if (!next.cover) next.cover = uploaded[0]
+        return next
+      })
+      setPhotoMessage(uploaded.length + ' photo(s) envoyée(s). Pense à enregistrer la fiche.')
+    } catch (err) {
+      setPhotoMessage(err instanceof Error ? err.message : 'Impossible d’envoyer les photos.')
+    } finally { setPhotoUploading(false) }
+  }
+
+  function removeRecordPhoto(kind: 'front' | 'back' | 'disc' | 'labels' | 'additional', url: string) {
+    setPhotos(current => {
+      const next = { ...current }
+      if (kind === 'labels' || kind === 'additional') next[kind] = (current[kind] || []).filter(item => item !== url)
+      else if (current[kind] === url) delete next[kind]
+      if (next.cover === url) next.cover = next.front || next.back || next.disc || next.labels?.[0] || next.additional?.[0]
+      return next
+    })
   }
 
   async function saveRecord() {
@@ -196,7 +249,7 @@ function App() {
     }
     const copyData = {
       entityType: 'copy', albumId, pressingId, owner: owner.trim(), acquisitionDate, price: price.trim(),
-      source: source.trim(), notes: notes.trim(), updatedAt: serverTimestamp(), updatedBy: user.uid,
+      source: source.trim(), notes: notes.trim(), photos, updatedAt: serverTimestamp(), updatedBy: user.uid,
     }
     try {
       const batch = writeBatch(db)
@@ -207,7 +260,7 @@ function App() {
       setAddOpen(false); setEditingId(null)
       setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setSubgenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
-      setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes('')
+      setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes(''); setPhotos(emptyPhotos()); setPhotoMessage('')
       setWorkType('Album'); setVinylFormat('33 tours'); setDiscCount('1'); setVinylColor('Noir'); setLimitedEdition(false)
     } catch { setRecordMessage('Enregistrement impossible. Vérifie les règles Firestore et ta connexion.') }
     finally { setSavingRecord(false) }
@@ -309,7 +362,7 @@ function App() {
           }, { merge: true })
           batch.set(doc(db, 'records', id), {
             entityType: 'copy', albumId, pressingId, owner: item.owner || '', acquisitionDate: item.acquisitionDate || '',
-            price: item.price || '', source: item.source || '', notes: item.notes || '',
+            price: item.price || '', source: item.source || '', notes: item.notes || '', photos: item.photos || emptyPhotos(),
             restoredAt: serverTimestamp(), restoredBy: user.uid,
           }, { merge: true })
         }
@@ -361,7 +414,7 @@ function App() {
           <p>Ajoute le premier disque : il apparaîtra ici et sera consultable par les visiteurs.</p>
           {user ? <button className="primary-button" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
         </div> : <div className="record-list">{filteredRecords.map(record => <article className="record-card" key={record.id}>
-          <div className="record-card-disc"><Disc3 size={34}/></div><div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.subgenre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p></div>
+          {record.photos?.cover || record.photos?.front ? <img className="record-card-cover" src={record.photos.cover || record.photos.front} alt={'Pochette de ' + record.albumTitle} loading="lazy"/> : <div className="record-card-disc"><Disc3 size={34}/></div>}<div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.subgenre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p></div>
           {user && <div className="record-actions"><button className="record-edit" onClick={()=>openEdit(record)} aria-label={`Modifier ${record.albumTitle}`}>Modifier</button><button className="record-delete" onClick={()=>removeRecord(record)} aria-label={`Supprimer ${record.albumTitle}`}><X size={17}/></button></div>}
         </article>)}</div>}
         {records.length>0 && filteredRecords.length===0 && <p className="no-results">Aucun disque ne correspond à cette recherche.</p>}
@@ -417,6 +470,27 @@ function App() {
               <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(1)}><ArrowLeft size={15}/> Retour à l’album</button><button className="primary-button" onClick={()=>setAddStep(3)}>Continuer <ArrowRight size={16}/></button></div>
             </> : <>
               <div className="pressing-intro"><Users size={23}/><div><h3>Mon exemplaire</h3><p>Chaque exemplaire physique est rattaché à un propriétaire.</p></div></div>
+              <div className="photo-manager">
+                <div className="pressing-intro"><Camera size={23}/><div><h3>Photographies de l’exemplaire</h3><p>Pochette, disque, étiquettes et vues complémentaires.</p></div></div>
+                {(!cloudinaryCloudName || !cloudinaryUploadPreset) && <p className="photo-setup-warning">Stockage distant à configurer : les photos seront partagées entre tous les visiteurs après activation de Cloudinary.</p>}
+                <div className="photo-upload-grid">
+                  {([
+                    ['front','Pochette avant',photos.front],
+                    ['back','Pochette arrière',photos.back],
+                    ['disc','Disque',photos.disc],
+                  ] as const).map(([kind,label,url]) => <div className="photo-slot" key={kind}>
+                    <strong>{label}</strong>
+                    {url ? <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Retirer</button></div></div> : <label className="photo-pick">Ajouter une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading || !cloudinaryCloudName || !cloudinaryUploadPreset} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>}
+                  </div>)}
+                  {(['labels','additional'] as const).map(kind => <div className="photo-slot" key={kind}>
+                    <strong>{kind==='labels'?'Étiquettes':'Photos supplémentaires'}</strong>
+                    <label className="photo-pick">Ajouter des photos<input type="file" accept="image/*" multiple disabled={photoUploading || !cloudinaryCloudName || !cloudinaryUploadPreset} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>
+                    <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
+                  </div>)}
+                </div>
+                {photoUploading && <p className="photo-status">Téléversement en cours…</p>}
+                {photoMessage && <p className="photo-status">{photoMessage}</p>}
+              </div>
               <div className="form-grid">
                 <div className="field full"><label htmlFor="copy-owner">PROPRIÉTAIRE *</label><input id="copy-owner" value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Prénom ou nom du propriétaire" required/></div>
                 <div className="field"><label htmlFor="acquisition-date">DATE D’ACQUISITION</label><input id="acquisition-date" type="date" value={acquisitionDate} onChange={e=>setAcquisitionDate(e.target.value)}/></div>
@@ -427,7 +501,7 @@ function App() {
               {recordMessage && <p className="error-message">{recordMessage}</p>}
               <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(2)}><ArrowLeft size={15}/> Retour au pressage</button><button className="primary-button" disabled={!owner.trim()||savingRecord} onClick={saveRecord}>{savingRecord?'Enregistrement…':editingId?'Enregistrer les modifications':'Enregistrer le vinyle'} <Plus size={16}/></button></div>
             </>}
-            <p className="form-disclaimer">Les informations de l’œuvre, du pressage et de chaque exemplaire sont enregistrées dans la fiche. Les photos partagées et le catalogue externe restent à intégrer.</p>
+            <p className="form-disclaimer">Les photos sont enregistrées avec l’exemplaire et consultables publiquement. Le stockage distant nécessite la configuration Cloudinary indiquée dans le guide du dépôt.</p>
           </section>
         </div>
       )}
