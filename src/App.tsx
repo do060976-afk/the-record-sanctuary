@@ -100,17 +100,17 @@ function parseTracklist(value: string) {
   const groups: Array<{ side: string | null; tracks: string[]; start: number }> = []
   let currentSide: string | null = null
   let count = 0
-  for (const rawLine of value.split(/\\r?\\n/)) {
+  for (const rawLine of value.split(/\r?\n/)) {
     let line = rawLine.trim()
     if (!line) continue
-    const face = line.match(/^face\\s+([A-D])$/i)
+    const face = line.match(/^face\s+([A-D])$/i)
     if (face) { currentSide = face[1].toUpperCase(); continue }
-    const numberedSide = line.match(/^([A-D])\\s*\\d+\\s*[.)·:–—-]?\\s*(.*)$/i)
+    const numberedSide = line.match(/^([A-D])\s*\d+\s*[.)·:–—-]?\s*(.*)$/i)
     if (numberedSide) {
       currentSide = numberedSide[1].toUpperCase()
       line = numberedSide[2].trim()
     } else {
-      line = line.replace(/^\\d+\\s*[.)·:–—-]\\s*/, '')
+      line = line.replace(/^\d+\s*[.)·:–—-]\s*/, '')
     }
     let group = groups[groups.length - 1]
     if (!group || group.side !== currentSide) {
