@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
-import { auth, adminEmail, firebaseConfigured } from './firebase'
+import { auth, db, adminEmail, firebaseConfigured } from './firebase'
+import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp } from 'firebase/firestore'
+type VinylRecord = { id: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
@@ -32,6 +34,16 @@ function App() {
   const [limitedEdition, setLimitedEdition] = useState(false)
   const [editionNumber, setEditionNumber] = useState('')
   const [specialFeatures, setSpecialFeatures] = useState('')
+  const [owner, setOwner] = useState('Moi')
+  const [acquisitionDate, setAcquisitionDate] = useState('')
+  const [price, setPrice] = useState('')
+  const [source, setSource] = useState('')
+  const [notes, setNotes] = useState('')
+  const [records, setRecords] = useState<VinylRecord[]>([])
+  const [recordsLoading, setRecordsLoading] = useState(true)
+  const [recordsError, setRecordsError] = useState('')
+  const [savingRecord, setSavingRecord] = useState(false)
+  const [recordMessage, setRecordMessage] = useState('')
   const [scanOpen, setScanOpen] = useState(false)
   const [scanMessage, setScanMessage] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -40,6 +52,18 @@ function App() {
   useEffect(() => {
     if (!auth) return
     return onAuthStateChanged(auth, setUser)
+  }, [])
+
+  useEffect(() => {
+    if (!db) { setRecordsLoading(false); return }
+    return onSnapshot(collection(db, 'records'), snapshot => {
+      const rows = snapshot.docs.map(item => ({ id: item.id, ...item.data() } as VinylRecord))
+      rows.sort((a,b) => (a.albumTitle || '').localeCompare(b.albumTitle || '', 'fr'))
+      setRecords(rows); setRecordsLoading(false); setRecordsError('')
+    }, () => {
+      setRecordsLoading(false)
+      setRecordsError('Impossible de charger la collection. Vérifie la configuration et les règles Firestore.')
+    })
   }, [])
 
   useEffect(() => {
@@ -101,6 +125,31 @@ function App() {
   const goToCollection = () => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })
   const openAdd = () => { setAddOpen(true); setAddStep(1); setEntryMode('manual'); setScanMessage('') }
 
+  async function saveRecord() {
+    if (!db || !user || !albumTitle.trim() || !artist.trim() || !owner.trim()) return
+    setSavingRecord(true); setRecordMessage('')
+    try {
+      await addDoc(collection(db, 'records'), {
+        albumTitle: albumTitle.trim(), artist: artist.trim(), year, workType, genre: genre.trim(),
+        label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), pressingYear,
+        vinylFormat, discCount, vinylColor: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(),
+        specialFeatures: specialFeatures.trim(), barcode, owner: owner.trim(), acquisitionDate, price: price.trim(),
+        source: source.trim(), notes: notes.trim(), createdAt: serverTimestamp(), createdBy: user.uid,
+      })
+      setAddOpen(false)
+      setAlbumTitle(''); setArtist(''); setYear(''); setGenre(''); setLabel(''); setCatalogNumber('')
+      setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
+      setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes('')
+      setWorkType('Album'); setVinylFormat('33 tours'); setDiscCount('1'); setVinylColor('Noir'); setLimitedEdition(false)
+    } catch { setRecordMessage('Enregistrement impossible. Vérifie les règles Firestore et ta connexion.') }
+    finally { setSavingRecord(false) }
+  }
+  async function removeRecord(id: string) {
+    if (!db || !user || !window.confirm('Supprimer définitivement cette fiche de la collection ?')) return
+    try { await deleteDoc(doc(db, 'records', id)) }
+    catch { setRecordsError('Suppression impossible. Vérifie les droits administrateur.') }
+  }
+
   return (
     <main className="app-shell">
       <header className="cover" aria-label="The Record Sanctuary">
@@ -126,17 +175,21 @@ function App() {
         </div>
         {!firebaseConfigured && <div className="setup-notice"><Shield size={18}/><div><strong>Application en préparation</strong><p>La connexion Firebase sera activée après configuration du projet.</p></div></div>}
         <div className="collection-overview">
-          <article className="overview-card overview-total"><Disc3 size={27}/><strong>00</strong><span>DISQUES AU TOTAL</span></article>
-          <article className="overview-card"><Users size={27}/><strong>—</strong><span>PROPRIÉTAIRES</span></article>
-          <article className="overview-card"><LibraryBig size={27}/><strong>00</strong><span>ARTISTES</span></article>
+          <article className="overview-card overview-total"><Disc3 size={27}/><strong>{records.length.toString().padStart(2, '0')}</strong><span>DISQUES AU TOTAL</span></article>
+          <article className="overview-card"><Users size={27}/><strong>{new Set(records.map(r => r.owner).filter(Boolean)).size}</strong><span>PROPRIÉTAIRES</span></article>
+          <article className="overview-card"><LibraryBig size={27}/><strong>{new Set(records.map(r => r.artist).filter(Boolean)).size}</strong><span>ARTISTES</span></article>
         </div>
         <div className="collection-toolbar"><div className="collection-filter"><Disc3 size={21}/><div><span className="filter-label">AFFICHER</span><strong>Toute la collection</strong></div><ChevronDown size={19}/></div><button className="search-shortcut" aria-label="Recherche"><Search size={19}/></button></div>
-        <div className="section-subheading"><div><p className="eyebrow">VOS VINYLES</p><h2>Les disques</h2></div><span className="result-count">0 résultat</span></div>
-        <div className="empty-library">
+        <div className="section-subheading"><div><p className="eyebrow">VOS VINYLES</p><h2>Les disques</h2></div><span className="result-count">{records.length} résultat{records.length>1?'s':''}</span></div>
+        {recordsLoading ? <div className="empty-library"><p>Chargement de la collection…</p></div> : recordsError ? <div className="setup-notice"><Shield size={18}/><p>{recordsError}</p></div> : records.length===0 ? <div className="empty-library">
           <div className="empty-record"><Disc3 size={42} strokeWidth={1}/></div><p className="eyebrow">LE PREMIER SILLON</p><h2>Votre collection commence ici.</h2>
-          <p>Les pochettes et les fiches de vos vinyles apparaîtront dans cet espace. Chaque disque trouvera sa place dans les archives.</p>
+          <p>Ajoute le premier disque : il apparaîtra ici et sera consultable par les visiteurs.</p>
           {user ? <button className="primary-button" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
-        </div>
+        </div> : <div className="record-list">{records.map(record => <article className="record-card" key={record.id}>
+          <div className="record-card-disc"><Disc3 size={34}/></div><div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{record.artist}{record.year ? ` · ${record.year}` : ''}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span></div>
+          {user && <button className="record-delete" onClick={()=>removeRecord(record.id)} aria-label={`Supprimer ${record.albumTitle}`}><X size={17}/></button>}
+        </article>)}</div>}
+        {user && records.length>0 && <button className="primary-button add-another" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button>}
         <div className="browse-grid">
           <article className="browse-card"><Mic2/><span>ARTISTES</span><small>Explorer par artiste</small></article>
           <article className="browse-card"><LibraryBig/><span>ALBUMS</span><small>Explorer les albums</small></article>
@@ -183,10 +236,18 @@ function App() {
               </div>
               <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(1)}><ArrowLeft size={15}/> Retour à l’album</button><button className="primary-button" onClick={()=>setAddStep(3)}>Continuer <ArrowRight size={16}/></button></div>
             </> : <>
-              <div className="step-placeholder"><Users size={35}/><h3>Ton exemplaire</h3><p>Cette étape permettra de préciser le propriétaire, la date et le prix d’acquisition, la provenance et les photographies.</p><button className="secondary-button" onClick={()=>setAddStep(2)}><ArrowLeft size={15}/> Retour au pressage</button></div>
-              <div className="wizard-actions"><button className="primary-button" onClick={()=>setAddStep(1)}>Revenir au début</button></div>
+              <div className="pressing-intro"><Users size={23}/><div><h3>Mon exemplaire</h3><p>Chaque exemplaire physique est rattaché à un propriétaire.</p></div></div>
+              <div className="form-grid">
+                <div className="field full"><label htmlFor="copy-owner">PROPRIÉTAIRE *</label><input id="copy-owner" value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Prénom ou nom du propriétaire" required/></div>
+                <div className="field"><label htmlFor="acquisition-date">DATE D’ACQUISITION</label><input id="acquisition-date" type="date" value={acquisitionDate} onChange={e=>setAcquisitionDate(e.target.value)}/></div>
+                <div className="field"><label htmlFor="acquisition-price">PRIX D’ACHAT (€)</label><input id="acquisition-price" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder="Ex. 24,90"/></div>
+                <div className="field full"><label htmlFor="acquisition-source">PROVENANCE</label><input id="acquisition-source" value={source} onChange={e=>setSource(e.target.value)} placeholder="Ex. Disquaire, concert, cadeau…"/></div>
+                <div className="field full"><label htmlFor="copy-notes">NOTES PERSONNELLES</label><input id="copy-notes" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Remarques sur cet exemplaire…"/></div>
+              </div>
+              {recordMessage && <p className="error-message">{recordMessage}</p>}
+              <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(2)}><ArrowLeft size={15}/> Retour au pressage</button><button className="primary-button" disabled={!owner.trim()||savingRecord} onClick={saveRecord}>{savingRecord?'Enregistrement…':'Enregistrer le vinyle'} <Plus size={16}/></button></div>
             </>}
-            <p className="form-disclaimer">Cette première version sert à valider le parcours et la présentation. L’enregistrement et la recherche dans les catalogues seront développés ensuite.</p>
+            <p className="form-disclaimer">L’enregistrement est effectué dans la collection partagée. Les photos et la recherche catalogue seront ajoutées dans une prochaine version.</p>
           </section>
         </div>
       )}
