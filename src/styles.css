@@ -627,3 +627,33 @@
  .crop-actions .primary-button{grid-column:1/-1}
  .photo-source-actions{grid-template-columns:1fr}
 }
+
+
+/* Éditeur photo repris de la Geekothèque : aperçu complet, zoom et position X/Y */
+.geek-crop-modal{width:min(100%,760px);max-height:94vh;overflow-y:auto}
+.geek-crop-preview{
+  width:100%;max-width:560px;height:min(52vh,420px);margin:18px auto;
+  overflow:hidden;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(195,154,99,.38);border-radius:12px;
+  background:linear-gradient(45deg,#211a26 25%,transparent 25%,transparent 75%,#211a26 75%),linear-gradient(45deg,#211a26 25%,#100c14 25%,#100c14 75%,#211a26 75%);
+  background-size:24px 24px;background-position:0 0,12px 12px;
+}
+.geek-crop-preview img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .15s}
+.geek-crop-controls{display:grid;gap:13px;margin:18px 0}
+.geek-crop-controls label{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:7px;color:#d9c5a7;font-size:12px}
+.geek-crop-controls label strong{grid-column:2;color:var(--gold);font-size:12px}
+.geek-crop-controls input[type=range]{grid-column:2;width:100%;accent-color:var(--gold)}
+.geek-crop-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:5px}
+.geek-crop-tools button{border:1px solid rgba(195,154,99,.3);background:rgba(65,42,72,.45);color:#e8d1ad;padding:10px 12px;font-size:11px;cursor:pointer}
+.geek-crop-tools button:hover{border-color:var(--gold);background:rgba(91,51,103,.4)}
+.geek-crop-footer{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding-top:15px;border-top:1px solid var(--line)}
+@media(max-width:600px){
+ .geek-crop-modal{width:100%;max-height:calc(100dvh - 16px);padding:17px 13px}
+ .geek-crop-preview{height:min(42vh,340px);margin:14px auto}
+ .geek-crop-controls label{grid-template-columns:1fr}
+ .geek-crop-controls label strong,.geek-crop-controls input[type=range]{grid-column:1}
+ .geek-crop-tools{display:grid;grid-template-columns:1fr 1fr}
+ .geek-crop-tools button{min-height:44px;padding:8px 6px}
+ .geek-crop-footer{display:grid;grid-template-columns:1fr 1fr}
+ .geek-crop-footer button{width:100%;justify-content:center}
+}
