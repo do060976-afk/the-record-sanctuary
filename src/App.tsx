@@ -69,12 +69,17 @@ function App() {
           </div>
         )}
 
-        <div className="empty-state">
-          <Disc3 size={38} strokeWidth={1.1} />
-          <p className="eyebrow">{user ? 'YOUR PRIVATE ARCHIVE' : 'THE ARCHIVE IS SILENT… FOR NOW'}</p>
-          <h2>{user ? 'Le sanctuaire attend son premier disque.' : 'Une collection à découvrir.'}</h2>
-          <p>{user ? 'Le formulaire d’ajout, la recherche par code-barres et les fiches vinyles seront intégrés dans la prochaine étape.' : 'Les premiers disques apparaîtront ici dès leur ajout dans l’espace administration.'}</p>
-          {user && <button className="primary-button" disabled>Ajouter un vinyle — bientôt</button>}
+        <div className="archive-panel">
+          <div className="archive-copy">
+            <p className="eyebrow">{user ? 'YOUR PRIVATE ARCHIVE' : 'THE ARCHIVE IS SILENT… FOR NOW'}</p>
+            <h2>{user ? 'Le sanctuaire attend son premier disque.' : 'Une collection à découvrir.'}</h2>
+            <p>{user ? 'Le formulaire d’ajout, la recherche par code-barres et les fiches vinyles prendront bientôt place dans cet espace.' : 'Les premiers disques apparaîtront ici dès leur ajout dans l’espace administration.'}</p>
+            {user && <button className="primary-button" disabled><Disc3 size={16} /> Ajouter un vinyle — bientôt</button>}
+          </div>
+          <div className="archive-vinyl" aria-hidden="true">
+            <div className="vinyl-disc"><span /></div>
+            <div className="vinyl-caption">SIDE A · THE BEGINNING</div>
+          </div>
         </div>
       </section>
 
