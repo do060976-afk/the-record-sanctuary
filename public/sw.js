@@ -1,4 +1,4 @@
-const CACHE_NAME = 'record-sanctuary-shell-v2'
+const CACHE_NAME = 'record-sanctuary-shell-v3'
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -24,26 +24,34 @@ self.addEventListener('fetch', event => {
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).then(response => {
-        const copy = response.clone()
-        caches.open(CACHE_NAME).then(cache => cache.put(new URL('./', scope), copy))
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request)
+        if (response.ok) {
+          const copy = response.clone()
+          event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(new URL('./', scope), copy)))
+        }
         return response
-      }).catch(() => caches.match(new URL('./', scope)))
-    )
+      } catch {
+        return (await caches.match(request)) || (await caches.match(new URL('./', scope)))
+      }
+    })())
     return
   }
 
-  event.respondWith(
-    caches.match(request).then(cached => {
-      const fresh = fetch(request).then(response => {
-        if (response.ok) {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then(cache => cache.put(request, copy))
-        }
-        return response
-      })
-      return cached || fresh
+  event.respondWith((async () => {
+    const cached = await caches.match(request)
+    const refresh = fetch(request).then(response => {
+      if (response.ok) {
+        const copy = response.clone()
+        return caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).then(() => response)
+      }
+      return response
     })
-  )
+    if (cached) {
+      event.waitUntil(refresh.catch(() => undefined))
+      return cached
+    }
+    return refresh
+  })())
 })
