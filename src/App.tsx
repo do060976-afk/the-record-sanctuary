@@ -147,6 +147,7 @@ function App() {
   const [detailPhotoIndex, setDetailPhotoIndex] = useState(0)
   const [searchText, setSearchText] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('Tous')
+  const [sortBy, setSortBy] = useState<'artist' | 'album' | 'release-asc' | 'release-desc' | 'pressing-desc' | 'owner'>('artist')
   const [browseMode, setBrowseMode] = useState<'artist' | 'album' | 'genre' | 'year' | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
   const [scanMessage, setScanMessage] = useState('')
@@ -571,7 +572,17 @@ function App() {
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
     [record.albumTitle, record.artist, record.otherArtists, record.label, record.catalogNumber, record.barcode, record.genre, record.subgenre, record.year, record.pressingYear, record.country, record.vinylColor, record.specialFeatures, record.owner]
       .some(value => (value || '').toLocaleLowerCase('fr').includes(searchText.trim().toLocaleLowerCase('fr')))
-  )
+  ).sort((a, b) => {
+    const compareText = (left: string, right: string) => left.localeCompare(right, 'fr', { sensitivity: 'base', numeric: true })
+    if (sortBy === 'artist') return compareText(a.artist || '', b.artist || '') || compareText(a.albumTitle || '', b.albumTitle || '')
+    if (sortBy === 'album') return compareText(a.albumTitle || '', b.albumTitle || '') || compareText(a.artist || '', b.artist || '')
+    if (sortBy === 'release-asc' || sortBy === 'release-desc') {
+      const diff = (Number(a.year) || 0) - (Number(b.year) || 0)
+      return (sortBy === 'release-asc' ? diff : -diff) || compareText(a.artist || '', b.artist || '') || compareText(a.albumTitle || '', b.albumTitle || '')
+    }
+    if (sortBy === 'pressing-desc') return (Number(b.pressingYear) || 0) - (Number(a.pressingYear) || 0) || compareText(a.artist || '', b.artist || '')
+    return compareText(a.owner || '', b.owner || '') || compareText(a.artist || '', b.artist || '')
+  })
 
   let browseOptions: string[] = []
   if (browseMode === 'artist') {
@@ -696,6 +707,7 @@ function App() {
         <div className="collection-toolbar collection-controls">
           <label className="collection-filter owner-select"><Disc3 size={21}/><div><span className="filter-label">PROPRIÉTAIRE</span><select value={ownerFilter} onChange={e=>setOwnerFilter(e.target.value)}><option value="Tous">Toute la collection</option>{Array.from(new Set(records.map(r=>r.owner).filter(Boolean))).sort((x,y)=>x.localeCompare(y,'fr')).map(name=><option key={name} value={name}>{name}</option>)}</select></div><ChevronDown size={19}/></label>
           <label className="collection-search"><Search size={18}/><input aria-label="Rechercher un disque" placeholder="Album, artiste, label, code-barres…" value={searchText} onChange={e=>setSearchText(e.target.value)}/></label>
+          <label className="collection-sort"><span className="filter-label">TRIER PAR</span><select aria-label="Trier la collection" value={sortBy} onChange={e=>setSortBy(e.target.value as typeof sortBy)}><option value="artist">Artiste (A à Z)</option><option value="album">Album (A à Z)</option><option value="release-desc">Année de sortie (récent)</option><option value="release-asc">Année de sortie (ancien)</option><option value="pressing-desc">Année du pressage</option><option value="owner">Propriétaire</option></select><ChevronDown size={17}/></label>
           {user && <div className="backup-actions"><button className="backup-button" onClick={exportCollection}><Download size={16}/> Sauvegarder la collection</button><button className="restore-button" onClick={() => restoreInputRef.current?.click()}>Restaurer une sauvegarde</button><input ref={restoreInputRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={restoreCollection}/>{restoreMessage && <span className="backup-status">{restoreMessage}</span>}</div>}
         </div>
         <div className="section-subheading"><div><p className="eyebrow">VOS VINYLES</p><h2>Les disques</h2></div><span className="result-count">{filteredRecords.length} résultat{filteredRecords.length>1?'s':''}</span></div>
