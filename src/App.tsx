@@ -627,7 +627,7 @@ function App() {
         const copyId = `copy_${crypto.randomUUID()}`
         const artists = [mainArtist,...get(row,'Autres artistes').split(/[,;]/).map(v=>v.trim()).filter(Boolean)]
         const batch = writeBatch(db)
-        batch.set(doc(db,'records',`album_${albumId}`),{entityType:'album',id:albumId,title,mainArtist,artists,firstReleaseYear:get(row,'Année de sortie'),workType:get(row,'Type')||'Album',genre:get(row,'Genre'),subgenre:get(row,'Sous-genre'),notes:get(row,'Notes album'),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true})
+        batch.set(doc(db,'records',`album_${albumId}`),{entityType:'album',id:albumId,title,mainArtist,artists,firstReleaseYear:get(row,'Année de sortie'),workType:get(row,'Type')||'Album',genre:get(row,'Genre'),subgenre:get(row,'Sous-genre'),notes:get(row,'Notes album'),tracklist:get(row,'Tracklist'),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true})
         batch.set(doc(db,'records',`pressing_${pressingId}`),{entityType:'pressing',id:pressingId,albumId,label:get(row,'Label'),catalogNumber:get(row,'Référence catalogue'),country:get(row,'Pays'),year:get(row,'Année pressage'),barcode:get(row,'Code-barres'),format:get(row,'Format')||'33 tours',discCount:get(row,'Nombre de disques')||'1',color:get(row,'Couleur')||'Noir',limitedEdition:get(row,'Édition limitée').toLocaleLowerCase('fr')==='oui',editionNumber:get(row,'Numéro édition'),specialFeatures:get(row,'Particularités'),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true})
         batch.set(doc(db,'records',copyId),{entityType:'copy',albumId,pressingId,owner:copyOwner,acquisitionDate:get(row,'Date acquisition'),price:get(row,'Prix'),source:get(row,'Provenance'),notes:get(row,'Notes exemplaire'),createdAt:serverTimestamp(),createdBy:user.uid,updatedAt:serverTimestamp(),updatedBy:user.uid})
         await batch.commit(); count++
@@ -749,7 +749,8 @@ function App() {
         await batch.commit()
         for (const photoSet of restoredPhotoSets) await saveRecordPhotoSet(photoSet.id, photoSet.photos, db)
       }
-      setRestoreMessage(`${parsed.records.length} exemplaire(s) restauré(s). ${parsed.photosIncluded ? 'Photographies incluses.' : 'Sauvegarde ancienne : photos éventuellement absentes.'}`)
+      const photosIncluded = parsed.photosIncluded === true || parsed.records.some(item => item.photos && typeof item.photos === 'object')
+      setRestoreMessage(`${parsed.records.length} exemplaire(s) restauré(s). ${photosIncluded ? 'Photographies incluses.' : 'Aucune photographie dans cette sauvegarde.'}`)
     } catch (err) {
       setRestoreMessage(err instanceof Error ? err.message : 'Impossible de lire ou importer cette sauvegarde.')
     }
@@ -845,7 +846,7 @@ function App() {
                     {detailRecord.subgenre && <div><span>Sous-genre</span><strong>{detailRecord.subgenre}</strong></div>}
                   </div>
                   {detailRecord.albumNotes && <p className="detail-description">{detailRecord.albumNotes}</p>}
-                  {detailRecord.tracklist && <div className="detail-tracklist"><p className="eyebrow">LISTE DES MORCEAUX</p><ol>{detailRecord.tracklist.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol></div>}
+                  {detailRecord.tracklist && <div className="detail-tracklist"><p className="eyebrow">LISTE DES MORCEAUX</p><ol>{detailRecord.tracklist.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol></div>}
                 </section>
                 <section className="detail-group">
                   <p className="eyebrow">L’ÉDITION / PRESSAGE</p>
@@ -902,7 +903,7 @@ function App() {
                 <div className="field"><label htmlFor="genre">GENRE MUSICAL</label><input id="genre" list="genre-options" value={genre} onChange={e=>setGenre(e.target.value)} placeholder="Ex. Metal"/><datalist id="genre-options"><option value="Rock"/><option value="Metal"/><option value="Jazz"/><option value="Blues"/><option value="Classique"/><option value="Électronique"/><option value="Pop"/><option value="Folk"/><option value="Punk"/><option value="Reggae"/></datalist></div>
                 <div className="field"><label htmlFor="subgenre">SOUS-GENRE</label><input id="subgenre" list="subgenre-options" value={subgenre} onChange={e=>setSubgenre(e.target.value)} placeholder="Ex. Heavy Metal"/><datalist id="subgenre-options"><option value="Heavy Metal"/><option value="Thrash Metal"/><option value="Death Metal"/><option value="Black Metal"/><option value="Doom Metal"/><option value="Power Metal"/><option value="Progressive Rock"/><option value="Hard Rock"/><option value="Alternative Rock"/><option value="Punk Rock"/></datalist></div>
                 <div className="field full"><label htmlFor="album-notes">DESCRIPTION / NOTES SUR L’ŒUVRE</label><textarea id="album-notes" rows={3} value={albumNotes} onChange={e=>setAlbumNotes(e.target.value)} placeholder="Contexte, particularités de l’album, informations complémentaires…"/></div>
-                <div className="field full"><label htmlFor="album-tracklist">LISTE DES MORCEAUX</label><textarea id="album-tracklist" rows={6} value={tracklist} onChange={e=>setTracklist(e.target.value)} placeholder={'Une ligne par morceau, par exemple :\\nA1 · Intro\\nA2 · Premier titre\\nB1 · Dernier titre'}/><p className="field-help">Saisis les titres dans l’ordre du disque. Tu peux indiquer les faces A, B, C et D.</p></div>
+                <div className="field full"><label htmlFor="album-tracklist">LISTE DES MORCEAUX</label><textarea id="album-tracklist" rows={6} value={tracklist} onChange={e=>setTracklist(e.target.value)} placeholder={'Une ligne par morceau, par exemple :\nA1 · Intro\nA2 · Premier titre\nB1 · Dernier titre'}/><p className="field-help">Saisis les titres dans l’ordre du disque. Tu peux indiquer les faces A, B, C et D.</p></div>
               </div>
               <div className="wizard-actions"><button className="primary-button" disabled={!albumTitle.trim()||!artist.trim()} onClick={()=>setAddStep(2)}>Continuer <ArrowRight size={16}/></button></div>
             </> : addStep===2 ? <>
