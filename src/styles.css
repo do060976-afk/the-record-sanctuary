@@ -428,3 +428,10 @@
 .photo-thumb button:last-child{position:absolute;right:2px;top:2px;background:#1a101b;color:#fff;border-color:#80536d;padding:2px 6px}
 .photo-status{font-size:11px;color:#d9c5a7;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:600px){.record-card-cover{width:70px;height:92px;flex-basis:70px}.photo-manager{padding:12px}.photo-upload-grid{grid-template-columns:1fr}.photo-preview img{height:180px}}
+
+
+.record-photo-gallery{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.record-photo-gallery a{display:block;width:48px;height:48px;border:1px solid rgba(195,154,99,.3);background:#08070b;overflow:hidden}
+.record-photo-gallery img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.record-photo-gallery a:hover img{transform:scale(1.08)}
+@media(max-width:700px){.record-photo-gallery a{width:42px;height:42px}}
