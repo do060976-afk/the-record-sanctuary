@@ -629,10 +629,11 @@ function App() {
 
   const printCollection = () => window.print()
   const duplicateBarcodeGroups = Object.entries(records.reduce<Record<string, number>>((acc, record) => { if (record.barcode.trim()) acc[record.barcode.trim()] = (acc[record.barcode.trim()] || 0) + 1; return acc }, {})).filter(([, count]) => count > 1)
+  const normalizeArtistInitial = (value: string) => value.trim().normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLocaleUpperCase('fr').charAt(0)
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
     (genreFilter === 'Tous' || record.genre === genreFilter || record.subgenre === genreFilter) &&
-    (artistInitial === 'Tous' || (record.artist || '').trim().toLocaleUpperCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').startsWith(artistInitial)) &&
+    (artistInitial === 'Tous' || (artistInitial === '#' ? !/^[A-Z]$/.test(normalizeArtistInitial(record.artist || '')) : normalizeArtistInitial(record.artist || '') === artistInitial)) &&
     (!favoritesOnly || favorites.includes(record.id)) &&
     [record.albumTitle, record.artist, record.otherArtists, record.label, record.catalogNumber, record.barcode, record.genre, record.subgenre, record.year, record.pressingYear, record.country, record.vinylColor, record.specialFeatures, record.owner]
       .some(value => (value || '').toLocaleLowerCase('fr').includes(searchText.trim().toLocaleLowerCase('fr')))
