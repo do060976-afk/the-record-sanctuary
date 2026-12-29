@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download, Grid3X3, List, Heart, FileSpreadsheet } from 'lucide-react'
+import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download, Grid3X3, List, Heart, FileSpreadsheet, Printer, Upload, Layers, AlertTriangle } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
 import { collection, deleteDoc, deleteField, doc, getDocs, getDocsFromCache, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore'
@@ -151,6 +151,10 @@ function App() {
   const [displayMode, setDisplayMode] = useState<'list' | 'grid'>('list')
   const [genreFilter, setGenreFilter] = useState('Tous')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [artistInitial, setArtistInitial] = useState('Tous')
+  const [groupByAlbum, setGroupByAlbum] = useState(false)
+  const [csvImportMessage, setCsvImportMessage] = useState('')
+  const csvInputRef = useRef<HTMLInputElement>(null)
   const [favorites, setFavorites] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('trs-favorites') || '[]') as string[] } catch { return [] } })
   const [browseMode, setBrowseMode] = useState<'artist' | 'album' | 'genre' | 'year' | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
@@ -584,6 +588,7 @@ function App() {
   const filteredRecords = records.filter(record =>
     (ownerFilter === 'Tous' || record.owner === ownerFilter) &&
     (genreFilter === 'Tous' || record.genre === genreFilter || record.subgenre === genreFilter) &&
+    (artistInitial === 'Tous' || (record.artist || '').trim().toLocaleUpperCase('fr').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').startsWith(artistInitial)) &&
     (!favoritesOnly || favorites.includes(record.id)) &&
     [record.albumTitle, record.artist, record.otherArtists, record.label, record.catalogNumber, record.barcode, record.genre, record.subgenre, record.year, record.pressingYear, record.country, record.vinylColor, record.specialFeatures, record.owner]
       .some(value => (value || '').toLocaleLowerCase('fr').includes(searchText.trim().toLocaleLowerCase('fr')))
