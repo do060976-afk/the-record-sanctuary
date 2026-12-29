@@ -7,6 +7,7 @@ type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
 type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
 type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
+type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
@@ -126,6 +127,7 @@ function App() {
   const [photos, setPhotos] = useState<RecordPhotos>(emptyPhotos)
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoMessage, setPhotoMessage] = useState('')
+  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [records, setRecords] = useState<VinylRecord[]>([])
   const [recordsLoading, setRecordsLoading] = useState(true)
   const [recordsError, setRecordsError] = useState('')
@@ -273,23 +275,66 @@ function App() {
     setAddStep(1); setEntryMode('manual'); setRecordMessage(''); setAddOpen(true)
   }
 
-  async function uploadRecordPhotos(kind: PhotoKind, files: FileList | null) {
+  function startPhotoSelection(kind: PhotoKind, files: FileList | null) {
     if (!files?.length) return
-    setPhotoUploading(true); setPhotoMessage('Compression des photographies…')
+    const selected = Array.from(files)
+    if (selected.some(file => !file.type.startsWith('image/'))) { setPhotoMessage('Choisis uniquement des fichiers image.'); return }
+    const first = selected[0]
+    const reader = new FileReader()
+    reader.onload = () => setCropDraft({ kind, files: selected, index: 0, imageUrl: String(reader.result), zoom: 1, offsetX: 0, offsetY: 0, rotation: 0 })
+    reader.onerror = () => setPhotoMessage('Impossible de lire cette image.')
+    reader.readAsDataURL(first)
+  }
+
+  async function acceptPhotoCrop() {
+    if (!cropDraft) return
+    const draft = cropDraft
+    setPhotoUploading(true); setPhotoMessage('Préparation de la photographie…')
     try {
-      const uploaded: string[] = []
-      for (const file of Array.from(files)) {
-        if (!file.type.startsWith('image/')) throw new Error('Choisis uniquement des fichiers image.')
-        uploaded.push(await compressPhoto(file))
+      const image = new Image()
+      await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Cette image ne peut pas être lue.')); image.src = draft.imageUrl })
+      const rotated = document.createElement('canvas')
+      const swap = Math.abs(draft.rotation % 180) === 90
+      rotated.width = swap ? image.naturalHeight : image.naturalWidth
+      rotated.height = swap ? image.naturalWidth : image.naturalHeight
+      const rctx = rotated.getContext('2d')
+      if (!rctx) throw new Error('Recadrage indisponible sur cet appareil.')
+      rctx.translate(rotated.width / 2, rotated.height / 2)
+      rctx.rotate(draft.rotation * Math.PI / 180)
+      rctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2)
+      const side = Math.min(rotated.width, rotated.height) / draft.zoom
+      const cx = rotated.width / 2 + draft.offsetX * (rotated.width - side) / 2
+      const cy = rotated.height / 2 + draft.offsetY * (rotated.height - side) / 2
+      const sx = Math.max(0, Math.min(rotated.width - side, cx - side / 2))
+      const sy = Math.max(0, Math.min(rotated.height - side, cy - side / 2))
+      const output = document.createElement('canvas')
+      output.width = 1280; output.height = 1280
+      const ctx = output.getContext('2d')
+      if (!ctx) throw new Error('Recadrage indisponible sur cet appareil.')
+      ctx.drawImage(rotated, sx, sy, side, side, 0, 0, 1280, 1280)
+      let dataUrl = ''
+      for (const quality of [0.78, 0.66, 0.54, 0.42, 0.32]) {
+        dataUrl = output.toDataURL('image/jpeg', quality)
+        if (dataUrl.length <= PHOTO_LIMIT) break
       }
+      if (dataUrl.length > PHOTO_LIMIT) throw new Error('Cette photo reste trop volumineuse après compression.')
       setPhotos(current => {
         const next = { ...current }
-        if (kind === 'labels' || kind === 'additional') next[kind] = [...(current[kind] || []), ...uploaded]
-        else next[kind] = uploaded[uploaded.length - 1]
-        if (!next.cover) next.cover = uploaded[0]
+        if (draft.kind === 'labels' || draft.kind === 'additional') next[draft.kind] = [...(current[draft.kind] || []), dataUrl]
+        else next[draft.kind] = dataUrl
+        if (!next.cover) next.cover = dataUrl
         return next
       })
-      setPhotoMessage(uploaded.length + ' photo(s) compressée(s). Enregistre la fiche pour les synchroniser.')
+      const nextIndex = draft.index + 1
+      if (nextIndex < draft.files.length) {
+        const reader = new FileReader()
+        reader.onload = () => setCropDraft({ ...draft, index: nextIndex, imageUrl: String(reader.result), zoom: 1, offsetX: 0, offsetY: 0, rotation: 0 })
+        reader.onerror = () => { setCropDraft(null); setPhotoMessage('Une photo n’a pas pu être lue.') }
+        reader.readAsDataURL(draft.files[nextIndex])
+      } else {
+        setCropDraft(null)
+        setPhotoMessage(draft.files.length + ' photo(s) recadrée(s). Enregistre la fiche pour les synchroniser.')
+      }
     } catch (err) {
       setPhotoMessage(err instanceof Error ? err.message : 'Impossible de traiter les photos.')
     } finally { setPhotoUploading(false) }
@@ -643,11 +688,11 @@ function App() {
                     ['disc','Disque',photos.disc],
                   ] as const).map(([kind,label,url]) => <div className="photo-slot" key={kind}>
                     <strong>{label}</strong>
-                    {url ? <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Retirer</button></div></div> : <label className="photo-pick">Ajouter une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>}
+                    {url && <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★ Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Supprimer</button></div></div>}<div className="photo-source-actions"><label className="photo-pick">{url?'Remplacer':'Choisir dans les photos'}<input type="file" accept="image/*" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label><label className="photo-pick photo-camera-pick">Prendre une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label></div>
                   </div>)}
                   {(['labels','additional'] as const).map(kind => <div className="photo-slot" key={kind}>
                     <strong>{kind==='labels'?'Étiquettes':'Photos supplémentaires'}</strong>
-                    <label className="photo-pick">Ajouter des photos<input type="file" accept="image/*" multiple disabled={photoUploading} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>
+                    <div className="photo-source-actions"><label className="photo-pick">Choisir dans les photos<input type="file" accept="image/*" multiple disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label><label className="photo-pick photo-camera-pick">Prendre une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{startPhotoSelection(kind,e.target.files);e.currentTarget.value=''}}/></label></div>
                     <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
                   </div>)}
                 </div>
@@ -668,6 +713,7 @@ function App() {
           </section>
         </div>
       )}
+      {cropDraft && <div className="modal-backdrop crop-backdrop"><section className="crop-modal" role="dialog" aria-modal="true" aria-labelledby="crop-title"><div className="crop-modal-heading"><div><p className="eyebrow">ATELIER PHOTOGRAPHIQUE · {cropDraft.index+1}/{cropDraft.files.length}</p><h2 id="crop-title">Recadrer la photo</h2></div><button type="button" className="close-modal" onClick={()=>setCropDraft(null)} aria-label="Annuler"><X size={19}/></button></div><div className="crop-preview-wrap"><div className="crop-preview"><img src={cropDraft.imageUrl} alt="Aperçu du recadrage" style={{transform:`translate(${cropDraft.offsetX*12}%,${cropDraft.offsetY*12}%) scale(${cropDraft.zoom}) rotate(${cropDraft.rotation}deg)`}}/></div><span className="crop-frame-hint">CADRAGE CARRÉ</span></div><div className="crop-controls"><label>Zoom <strong>{cropDraft.zoom.toFixed(1)}×</strong><input type="range" min="1" max="3" step=".1" value={cropDraft.zoom} onChange={e=>setCropDraft(d=>d?{...d,zoom:Number(e.target.value)}:d)}/></label><label>Horizontal<input type="range" min="-1" max="1" step=".05" value={cropDraft.offsetX} onChange={e=>setCropDraft(d=>d?{...d,offsetX:Number(e.target.value)}:d)}/></label><label>Vertical<input type="range" min="-1" max="1" step=".05" value={cropDraft.offsetY} onChange={e=>setCropDraft(d=>d?{...d,offsetY:Number(e.target.value)}:d)}/></label></div><div className="crop-actions"><button type="button" className="secondary-button" onClick={()=>setCropDraft(d=>d?{...d,rotation:(d.rotation+270)%360}:d)}><ArrowLeft size={15}/> Rotation gauche</button><button type="button" className="secondary-button" onClick={()=>setCropDraft(d=>d?{...d,zoom:1,offsetX:0,offsetY:0,rotation:0}:d)}>Réinitialiser</button><button type="button" className="secondary-button" onClick={()=>setCropDraft(d=>d?{...d,rotation:(d.rotation+90)%360}:d)}>Rotation droite <ArrowRight size={15}/></button><button type="button" className="primary-button" disabled={photoUploading} onClick={()=>void acceptPhotoCrop()}>{cropDraft.index+1<cropDraft.files.length?'Valider et suivante':'Valider le recadrage'} <ArrowRight size={15}/></button></div></section></div>}
       {scanOpen && <div className="modal-backdrop scan-backdrop"><section className="scan-modal" role="dialog" aria-modal="true"><button className="close-modal" onClick={()=>setScanOpen(false)} aria-label="Fermer"><X size={19}/></button><p className="eyebrow">LECTURE OPTIQUE</p><h2>Scanner le code-barres</h2><div className="camera-frame"><video ref={videoRef} muted playsInline/><div className="scan-target"/></div><p className="field-help">{scanMessage || 'Place le code-barres dans le cadre. La caméra arrière sera utilisée si disponible.'}</p><button className="secondary-button" onClick={()=>setScanOpen(false)}>Fermer le scanner</button></section></div>}
       {loginOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setLoginOpen(false)}}><section className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><button className="close-modal" onClick={()=>setLoginOpen(false)} aria-label="Fermer"><X size={18}/></button><div className="modal-symbol">✠</div><p className="eyebrow">ZONE RÉSERVÉE</p><h2 id="login-title">Accès administrateur</h2><p className="modal-copy">Saisis ton code secret pour ouvrir les archives.</p><form onSubmit={handleLogin}><label htmlFor="admin-secret">CODE SECRET</label><div className="secret-field"><input id="admin-secret" type={showSecret?'text':'password'} value={secret} onChange={e=>setSecret(e.target.value)} placeholder="Ton code secret" autoComplete="current-password" required/><button type="button" onClick={()=>setShowSecret(v=>!v)} aria-label={showSecret?'Masquer le code':'Afficher le code'}>{showSecret?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>{error&&<p className="error-message">{error}</p>}<button className="primary-button full-width" type="submit" disabled={busy||!secret}><LockKeyhole size={16}/>{busy?'Vérification…':'Déverrouiller'}</button></form><p className="modal-footnote">Accès réservé à l’administrateur.</p></section></div>}
       {user && <button className="logout-button" onClick={handleLogout}><LogOut size={15}/> Déconnexion</button>}
