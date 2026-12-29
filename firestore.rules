@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Les fiches de la collection sont consultables publiquement.
+    match /records/{recordId} {
+      allow read: if true;
+
+      // Remplacer ADMIN_UID par l'UID du compte Firebase administrateur.
+      allow create, update, delete: if request.auth != null
+        && request.auth.uid == 'ADMIN_UID';
+    }
+
+    // Les autres collections (artistes, genres, labels, paramètres)
+    // devront recevoir des règles équivalentes avant leur activation.
+  }
+}
