@@ -232,15 +232,18 @@ function App() {
       .some(value => (value || '').toLocaleLowerCase('fr').includes(searchText.trim().toLocaleLowerCase('fr')))
   )
 
-  const browseOptions = browseMode === 'artist'
-    ? Array.from(new Set(records.flatMap(record => [record.artist, ...(record.otherArtists || '').split(/[,;]/)].map(value => value.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
-    : browseMode === 'album'
-      ? Array.from(new Set(records.map(record => record.albumTitle).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
-      : browseMode === 'genre'
-        ? Array.from(new Set(records.flatMap(record => [record.genre, record.subgenre]).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
-        : browseMode === 'year'
-          ? Array.from(new Set(records.map(record => record.year).filter(Boolean))).sort((a,b) => b.localeCompare(a, 'fr'))
-          : []
+  let browseOptions: string[] = []
+  if (browseMode === 'artist') {
+    browseOptions = records.flatMap(record => [record.artist, ...(record.otherArtists || '').split(/[,;]/)])
+  } else if (browseMode === 'album') {
+    browseOptions = records.map(record => record.albumTitle)
+  } else if (browseMode === 'genre') {
+    browseOptions = records.flatMap(record => [record.genre, record.subgenre])
+  } else if (browseMode === 'year') {
+    browseOptions = records.map(record => record.year)
+  }
+  browseOptions = Array.from(new Set(browseOptions.map(value => value.trim()).filter(value => value.length > 0)))
+    .sort((a, b) => browseMode === 'year' ? b.localeCompare(a, 'fr') : a.localeCompare(b, 'fr'))
 
   function exportCollection() {
     if (!user) return
