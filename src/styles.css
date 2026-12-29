@@ -12,13 +12,39 @@
 .hotspot-search{top:0;right:12%;width:11%;height:18%}
 .hotspot-admin{top:0;right:0;width:12%;height:18%}
 .hotspot-explore{left:37%;top:65%;width:26%;height:24%}
-.collection-section{max-width:1160px;margin:0 auto;padding:52px 28px 40px}
-.section-heading{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid var(--line);padding-bottom:22px}
-.eyebrow{color:#d2a96f;font-size:9px;letter-spacing:3.5px;font-weight:500;text-transform:uppercase;margin:0 0 9px}
-.section-heading h1{font-family:Cinzel,serif;font-weight:400;font-size:clamp(24px,4vw,36px);margin:0}
+.collection-section{max-width:1160px;margin:0 auto;padding:54px 28px 48px}
+.dashboard-heading{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid var(--line);padding-bottom:23px}
+.dashboard-heading h1{font-family:Cinzel,serif;font-size:clamp(28px,4vw,38px);font-weight:400;margin:0}
+.dashboard-intro{font-size:12px;color:var(--muted);margin:9px 0 0;letter-spacing:.2px}
 .collection-count{display:flex;flex-direction:column;align-items:flex-end;color:var(--gold)}
-.collection-count strong{font-family:Cinzel,serif;font-size:32px;font-weight:400}
+.collection-count strong{font-family:Cinzel,serif;font-size:34px;font-weight:400}
 .collection-count span{font-size:8px;letter-spacing:2px;color:var(--muted)}
+.collection-overview{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:25px 0 30px}
+.overview-card{min-height:112px;padding:17px 20px;border:1px solid rgba(195,154,99,.23);background:linear-gradient(135deg,rgba(49,31,56,.52),rgba(14,11,17,.78));display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr 1fr;column-gap:13px;align-items:center;color:var(--gold)}
+.overview-card svg{grid-row:1/3;stroke-width:1.2}
+.overview-card strong{font-family:Cinzel,serif;font-size:27px;font-weight:400;color:#ead4b2;align-self:end}
+.overview-card span{font-size:8px;letter-spacing:1.8px;color:var(--muted);align-self:start;margin-top:3px}
+.collection-toolbar{display:flex;gap:12px;align-items:stretch;margin:0 0 37px}
+.collection-filter{flex:1;min-height:68px;padding:12px 18px;border:1px solid rgba(195,154,99,.5);background:linear-gradient(110deg,rgba(54,37,59,.72),rgba(17,13,20,.9));display:flex;align-items:center;gap:14px;color:var(--gold)}
+.collection-filter>div{flex:1;display:flex;flex-direction:column;gap:4px}
+.filter-label{font-size:8px;letter-spacing:2px;color:var(--muted)}
+.collection-filter strong{font-family:Cinzel,serif;font-weight:400;font-size:16px;color:var(--ivory)}
+.search-shortcut{width:68px;border:1px solid var(--line);background:rgba(20,15,24,.9);color:var(--gold)}
+.section-subheading{display:flex;justify-content:space-between;align-items:end;margin-bottom:15px}
+.section-subheading .eyebrow{margin-bottom:5px}
+.section-subheading h2{font-family:Cinzel,serif;font-size:24px;font-weight:400;margin:0}
+.result-count{font-size:10px;color:var(--muted);letter-spacing:1px}
+.empty-library{min-height:300px;border:1px solid rgba(195,154,99,.2);background:radial-gradient(ellipse at 50% 35%,rgba(72,43,82,.27),rgba(14,11,17,.78) 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:35px 22px}
+.empty-record{width:72px;height:72px;border:1px solid rgba(195,154,99,.4);border-radius:50%;display:grid;place-items:center;color:var(--gold);box-shadow:0 0 0 9px rgba(195,154,99,.035),0 0 36px rgba(128,78,139,.13);margin-bottom:20px}
+.empty-library .eyebrow{margin-bottom:9px}
+.empty-library h2{font-family:Cinzel,serif;font-size:clamp(20px,3vw,26px);font-weight:400;margin:0 0 10px}
+.empty-library>p:not(.eyebrow){max-width:470px;color:var(--muted);font-size:12px;line-height:1.8;margin:0}
+.empty-library .visitor-hint{margin-top:15px!important;font-size:10px!important;letter-spacing:.5px}
+.browse-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px}
+.browse-card{min-height:115px;padding:18px 10px;border:1px solid rgba(195,154,99,.2);background:linear-gradient(145deg,rgba(42,29,48,.45),rgba(13,11,16,.8));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--gold)}
+.browse-card svg{width:23px;height:23px;stroke-width:1.35}
+.browse-card span{font-family:Cinzel,serif;font-size:12px;letter-spacing:1.2px;color:var(--ivory)}
+.browse-card small{font-size:9px;color:var(--muted)}
 .setup-notice{margin-top:22px;border:1px solid rgba(166,139,96,.35);background:rgba(166,139,96,.07);padding:14px 16px;display:flex;gap:12px;color:#c7b18b;align-items:flex-start}
 .setup-notice p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
 .setup-notice strong{font-size:12px}
@@ -58,7 +84,20 @@
 .logout-button{position:fixed;right:14px;bottom:14px;z-index:4;border:1px solid var(--line);background:#170f1d;color:#e4c28e;padding:10px 14px;display:flex;gap:8px;align-items:center;font-size:10px}
 @media(max-width:700px){
  .collection-section{padding:34px 16px 26px}
- .section-heading h1{font-size:23px}
+ .dashboard-heading h1{font-size:25px}
+ .dashboard-intro{max-width:250px;line-height:1.6}
+ .collection-overview{gap:8px;margin:19px 0 22px}
+ .overview-card{min-height:94px;padding:12px 10px;column-gap:8px}
+ .overview-card svg{width:21px;height:21px}
+ .overview-card strong{font-size:22px}
+ .overview-card span{font-size:7px;letter-spacing:1px}
+ .collection-toolbar{margin-bottom:29px}
+ .collection-filter{min-height:60px;padding:10px 12px;gap:9px}
+ .collection-filter strong{font-size:13px}
+ .search-shortcut{width:60px}
+ .empty-library{min-height:270px;padding:28px 18px}
+ .browse-grid{grid-template-columns:repeat(2,1fr);gap:9px}
+ .browse-card{min-height:100px}
  .archive-panel{grid-template-columns:1fr;gap:10px;padding:30px 24px;margin-top:24px;text-align:center}
  .archive-copy{margin:0 auto}
  .archive-copy>p:not(.eyebrow){margin:0 auto}
@@ -68,6 +107,11 @@
 }
 @media(max-width:390px){
  .collection-section{padding-left:12px;padding-right:12px}
+ .overview-card{grid-template-columns:1fr;grid-template-rows:auto auto auto;text-align:center;justify-items:center;gap:3px}
+ .overview-card svg{grid-row:auto}
+ .overview-card strong{align-self:auto}
+ .overview-card span{align-self:auto}
+ .collection-count strong{font-size:27px}
  .login-modal{padding:34px 22px 26px}
  .archive-panel{padding:26px 18px}
  .archive-copy h2{font-size:20px}
