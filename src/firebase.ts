@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -19,6 +19,16 @@ const configured = Boolean(
 const app = configured ? initializeApp(firebaseConfig) : null
 
 export const auth = app ? getAuth(app) : null
-export const db = app ? getFirestore(app) : null
+let firestore = null
+if (app) {
+  try {
+    firestore = initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    })
+  } catch {
+    firestore = getFirestore(app)
+  }
+}
+export const db = firestore
 export const firebaseConfigured = configured
 export const adminEmail = import.meta.env.VITE_ADMIN_EMAIL ?? ''
