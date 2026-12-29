@@ -11,6 +11,12 @@ type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: stri
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
+type MusicBrainzRelease = {
+  id: string; title: string; date?: string; country?: string; barcode?: string;
+  'artist-credit'?: Array<{ name?: string; artist?: { name?: string } }>;
+  'label-info'?: Array<{ 'catalog-number'?: string; label?: { name?: string } }>;
+  media?: Array<{ format?: string }>;
+}
 
 const PHOTO_LIMIT = 700_000
 const emptyPhotos = (): RecordPhotos => ({ labels: [], additional: [] })
@@ -144,6 +150,9 @@ function App() {
   const [browseMode, setBrowseMode] = useState<'artist' | 'album' | 'genre' | 'year' | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
   const [scanMessage, setScanMessage] = useState('')
+  const [musicBrainzResults, setMusicBrainzResults] = useState<MusicBrainzRelease[]>([])
+  const [musicBrainzMessage, setMusicBrainzMessage] = useState('')
+  const [musicBrainzLoading, setMusicBrainzLoading] = useState(false)
   const [restoreMessage, setRestoreMessage] = useState('')
   const restoreInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -246,6 +255,45 @@ function App() {
     start()
     return () => { active = false; window.clearTimeout(timer); stopCamera() }
   }, [scanOpen])
+
+  async function searchBarcode() {
+    const code = barcode.replace(/\\D/g, '')
+    if (!code) { setMusicBrainzMessage('Saisis ou scanne un code-barres avant de lancer la recherche.'); return }
+    setMusicBrainzLoading(true)
+    setMusicBrainzResults([])
+    setMusicBrainzMessage('Recherche des éditions dans MusicBrainz…')
+    try {
+      const url = `https://musicbrainz.org/ws/2/release/?query=${encodeURIComponent(`barcode:${code}`)}&fmt=json&limit=10`
+      const response = await fetch(url, { headers: { Accept: 'application/json' } })
+      if (!response.ok) throw new Error(response.status === 503 ? 'MusicBrainz limite temporairement les requêtes. Réessaie dans quelques instants.' : `Réponse MusicBrainz : ${response.status}`)
+      const data = await response.json() as { releases?: MusicBrainzRelease[] }
+      const results = (data.releases || []).filter(item => item.id)
+      setMusicBrainzResults(results)
+      setMusicBrainzMessage(results.length ? `${results.length} édition(s) trouvée(s). Sélectionne celle qui correspond à ton disque.` : 'Aucune édition trouvée pour ce code. Tu peux continuer la saisie manuelle.')
+    } catch (error) {
+      setMusicBrainzMessage(error instanceof Error ? error.message : 'La recherche MusicBrainz est momentanément indisponible. Tu peux continuer manuellement.')
+    } finally { setMusicBrainzLoading(false) }
+  }
+
+  function applyMusicBrainzRelease(release: MusicBrainzRelease) {
+    const credits = (release['artist-credit'] || []).map(item => item.name || item.artist?.name || '').filter(Boolean)
+    const mainArtist = credits[0] || ''
+    setAlbumTitle(release.title || albumTitle)
+    if (mainArtist) setArtist(mainArtist)
+    setOtherArtists(credits.slice(1).join(', '))
+    if (release.date) {
+      const releaseYear = release.date.slice(0, 4)
+      if (/^\\d{4}$/.test(releaseYear)) { setYear(releaseYear); setPressingYear(releaseYear) }
+    }
+    if (release.country) setCountry(release.country)
+    const labelInfo = release['label-info']?.[0]
+    if (labelInfo?.label?.name) setLabel(labelInfo.label.name)
+    if (labelInfo?.['catalog-number']) setCatalogNumber(labelInfo['catalog-number'])
+    if (release.media?.length) setDiscCount(String(release.media.length))
+    if (release.barcode) setBarcode(release.barcode)
+    setMusicBrainzMessage('Informations reprises dans le formulaire. Vérifie et complète les champs avant l’enregistrement.')
+    setMusicBrainzResults([])
+  }
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach(track => track.stop())
@@ -765,7 +813,7 @@ function App() {
                 <div className="field"><label htmlFor="disc-count">NOMBRE DE DISQUES</label><select id="disc-count" value={discCount} onChange={e=>setDiscCount(e.target.value)}><option value="1">1 disque</option><option value="2">2 disques</option><option value="3">3 disques</option><option value="4">4 disques</option><option value="5">5 disques ou plus</option></select></div>
                 <div className="field"><label htmlFor="vinyl-color">COULEUR DU VINYLE</label><input id="vinyl-color" value={vinylColor} onChange={e=>setVinylColor(e.target.value)} placeholder="Ex. Noir, rouge marbré…"/></div>
                 <div className="field"><label htmlFor="edition-number">NUMÉRO D’EXEMPLAIRE</label><input id="edition-number" value={editionNumber} onChange={e=>setEditionNumber(e.target.value)} placeholder="Ex. 125 / 500"/></div>
-                <div className="field full"><label htmlFor="pressing-barcode">CODE-BARRES</label><div className="barcode-input-row"><input id="pressing-barcode" value={barcode} onChange={e=>setBarcode(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="EAN / UPC" maxLength={14}/><button type="button" onClick={()=>{setScanMessage('');setScanOpen(true)}}><Camera size={17}/> Scanner</button></div><p className="field-help">Le code-barres identifie ce pressage. La recherche automatique dans les catalogues sera ajoutée ultérieurement.</p>{scanMessage && <p className="scan-message">{scanMessage}</p>}</div>
+                <div className="field full"><label htmlFor="pressing-barcode">CODE-BARRES</label><div className="barcode-input-row"><input id="pressing-barcode" value={barcode} onChange={e=>setBarcode(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="EAN / UPC" maxLength={14}/><button type="button" onClick={()=>{setScanMessage('');setScanOpen(true)}}><Camera size={17}/> Scanner</button></div><div className="barcode-lookup-actions"><button type="button" className="secondary-button" onClick={()=>void searchBarcode()} disabled={musicBrainzLoading || !barcode.trim()}>{musicBrainzLoading?'Recherche…':'Rechercher cette édition'}</button><span>Catalogue MusicBrainz · gratuit</span></div><p className="field-help">Le code-barres identifie ce pressage. La recherche propose des éditions correspondantes ; vérifie les informations avant de les conserver.</p>{scanMessage && <p className="scan-message">{scanMessage}</p>}{musicBrainzMessage && <p className="scan-message">{musicBrainzMessage}</p>}{musicBrainzResults.length>0 && <div className="musicbrainz-results"><strong>ÉDITIONS TROUVÉES</strong>{musicBrainzResults.map(release=><button type="button" key={release.id} onClick={()=>applyMusicBrainzRelease(release)}><span><b>{release.title}</b><small>{[(release['artist-credit']||[]).map(item=>item.name||item.artist?.name).filter(Boolean).join(', '),release.date,release.country,release['label-info']?.[0]?.label?.name,release['label-info']?.[0]?.['catalog-number']].filter(Boolean).join(' · ') || 'Informations partielles'}</small></span><ArrowRight size={16}/></button>)}</div>}</div>
                 <div className="field full"><label htmlFor="special-features">PARTICULARITÉS</label><input id="special-features" value={specialFeatures} onChange={e=>setSpecialFeatures(e.target.value)} placeholder="Ex. Gatefold, picture disc, splatter…"/></div>
                 <label className="limited-option"><input type="checkbox" checked={limitedEdition} onChange={e=>setLimitedEdition(e.target.checked)}/><span>Édition limitée</span></label>
               </div>
