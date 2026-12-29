@@ -5,12 +5,12 @@ service cloud.firestore {
     match /records/{recordId} {
       allow read: if true;
 
-      // Remplacer ADMIN_UID par l'UID du compte Firebase administrateur.
+      // Seul le compte administrateur autorisé peut modifier les fiches.
       allow create, update, delete: if request.auth != null
-        && request.auth.uid == 'ADMIN_UID';
+        && request.auth.uid == 'UeAVRtVANkcaeq6w56HQMQ45Lvj1';
     }
 
-    // Les autres collections (artistes, genres, labels, paramètres)
-    // devront recevoir des règles équivalentes avant leur activation.
+    // Les autres collections restent interdites tant que leurs règles
+    // dédiées n'ont pas été définies.
   }
 }
