@@ -435,3 +435,85 @@
 .record-photo-gallery img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
 .record-photo-gallery a:hover img{transform:scale(1.08)}
 @media(max-width:700px){.record-photo-gallery a{width:42px;height:42px}}
+
+
+/* Confort de lecture sur grand écran : priorité au contenu, pas aux micro-libellés. */
+@media(min-width:701px){
+  .collection-section{max-width:1500px;padding:72px clamp(36px,4vw,64px) 64px}
+  .dashboard-heading h1{font-size:46px;line-height:1.15}
+  .dashboard-intro{font-size:17px;line-height:1.65}
+  .eyebrow{font-size:12px;letter-spacing:2px}
+  .collection-count strong{font-size:48px}
+  .collection-count span{font-size:12px;letter-spacing:1.6px}
+  .collection-overview{gap:18px;margin:30px 0 34px}
+  .overview-card{min-height:150px;padding:24px 28px;column-gap:18px}
+  .overview-card strong{font-size:40px}
+  .overview-card span{font-size:13px;letter-spacing:1.3px}
+  .collection-controls{grid-template-columns:minmax(260px,.8fr) minmax(340px,1.3fr) minmax(210px,.65fr);gap:16px}
+  .collection-filter,.collection-search{min-height:82px;padding:17px 20px}
+  .filter-label{font-size:12px;letter-spacing:1.4px}
+  .owner-select select{font-size:19px}
+  .collection-search input{font-size:16px}
+  .collection-search input::placeholder{font-size:15px}
+  .backup-actions{min-width:220px}
+  .backup-button{min-height:52px;font-size:13px;padding:12px 16px}
+  .restore-button{min-height:46px;font-size:12px}
+  .backup-status{font-size:12px}
+  .section-subheading{margin:0 0 20px}
+  .section-subheading h2{font-size:32px}
+  .result-count{font-size:14px}
+  .record-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .record-card{align-items:flex-start;gap:18px;padding:21px;min-height:190px}
+  .record-card-cover{width:112px;height:144px;flex-basis:112px}
+  .record-card-disc{width:88px;height:88px;flex-basis:88px}
+  .record-card-info h3{font-size:20px;line-height:1.35;margin-bottom:8px}
+  .record-artist{font-size:15px;line-height:1.55;margin-bottom:7px}
+  .record-meta{font-size:13px;line-height:1.65;margin-bottom:10px}
+  .record-owner{font-size:12px;letter-spacing:.3px;padding:6px 9px}
+  .record-extra{font-size:12px;line-height:1.7;margin-top:11px}
+  .record-photo-gallery{gap:8px;margin-top:13px}
+  .record-photo-gallery a{width:58px;height:58px}
+  .record-actions{gap:9px}
+  .record-edit{font-size:12px;padding:9px 12px}
+  .record-delete{padding:7px}
+  .add-another{font-size:13px}
+  .browse-grid{gap:16px;margin-top:30px}
+  .browse-card{min-height:155px}
+  .browse-card span{font-size:16px}
+  .browse-card small{font-size:13px}
+  .browse-results{padding:24px}
+  .browse-chips button{font-size:13px;padding:11px 15px}
+  .empty-library h2{font-size:34px}
+  .empty-library>p:not(.eyebrow){font-size:16px;line-height:1.8}
+  .setup-notice strong{font-size:15px}
+  .setup-notice p{font-size:14px;line-height:1.7}
+  .photo-manager{padding:22px}
+  .photo-setup-warning{font-size:13px;line-height:1.7}
+  .photo-slot{padding:16px}
+  .photo-slot>strong{font-size:13px}
+  .photo-pick{min-height:88px;font-size:13px}
+  .photo-preview button,.photo-thumb button{font-size:11px;padding:8px 10px}
+  .photo-status{font-size:13px}
+  .pressing-intro h3{font-size:23px}
+  .pressing-intro p{font-size:14px}
+  .field label,.barcode-entry label{font-size:13px;letter-spacing:1.2px}
+  .field input,.field select,.field textarea,.barcode-input-row input{
+    min-height:50px;padding:14px 16px;font-size:16px;line-height:1.5;
+  }
+  .field textarea{min-height:100px;resize:vertical}
+  .field-help,.scan-message{font-size:13px;line-height:1.65}
+  .limited-option{font-size:15px}
+  .primary-button,.secondary-button,.barcode-input-row button{font-size:13px}
+  .wizard-steps{font-size:15px}
+  .wizard-steps small{font-size:12px}
+  .add-modal-head>p:last-child{font-size:15px;line-height:1.6}
+  .form-disclaimer{font-size:12px;line-height:1.7}
+  .footer{font-size:12px}
+}
+.field textarea{
+  width:100%;min-width:0;background:#0b0910;border:1px solid rgba(195,154,99,.28);
+  color:var(--ivory);padding:12px 13px;border-radius:0;outline:none;
+  font:inherit;font-size:13px;line-height:1.6;
+}
+.field textarea:focus{border-color:var(--gold)}
+.field textarea::placeholder{color:#887b8d}
