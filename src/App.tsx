@@ -2,11 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
-type VinylRecord = { id: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
+import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, setDoc, writeBatch } from 'firebase/firestore'
+type VinylRecord = { id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
+
+function stableId(value: string) {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i++) { hash ^= value.charCodeAt(i); hash = Math.imul(hash, 16777619) }
+  return (hash >>> 0).toString(36)
+}
 
 function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -20,6 +26,8 @@ function App() {
   const [entryMode, setEntryMode] = useState<'manual' | 'barcode'>('manual')
   const [albumTitle, setAlbumTitle] = useState('')
   const [artist, setArtist] = useState('')
+  const [otherArtists, setOtherArtists] = useState('')
+  const [albumNotes, setAlbumNotes] = useState('')
   const [year, setYear] = useState('')
   const [workType, setWorkType] = useState('Album')
   const [genre, setGenre] = useState('')
@@ -49,6 +57,8 @@ function App() {
   const [ownerFilter, setOwnerFilter] = useState('Tous')
   const [scanOpen, setScanOpen] = useState(false)
   const [scanMessage, setScanMessage] = useState('')
+  const [restoreMessage, setRestoreMessage] = useState('')
+  const restoreInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
 
@@ -129,7 +139,7 @@ function App() {
   const openAdd = () => { setAddOpen(true); setAddStep(1); setEntryMode('manual'); setScanMessage('') }
   function openEdit(record: VinylRecord) {
     setEditingId(record.id)
-    setAlbumTitle(record.albumTitle || ''); setArtist(record.artist || ''); setYear(record.year || '')
+    setAlbumTitle(record.albumTitle || ''); setArtist(record.artist || ''); setOtherArtists(record.otherArtists || ''); setAlbumNotes(record.albumNotes || ''); setYear(record.year || '')
     setWorkType(record.workType || 'Album'); setGenre(record.genre || '')
     setLabel(record.label || ''); setCatalogNumber(record.catalogNumber || ''); setCountry(record.country || '')
     setPressingYear(record.pressingYear || ''); setVinylFormat(record.vinylFormat || '33 tours')
@@ -144,18 +154,25 @@ function App() {
   async function saveRecord() {
     if (!db || !user || !albumTitle.trim() || !artist.trim() || !owner.trim()) return
     setSavingRecord(true); setRecordMessage('')
+    const normalizedArtists = [artist.trim(), ...otherArtists.split(/[,;\n]/).map(value => value.trim()).filter(Boolean)]
+    const albumId = stableId(`${albumTitle.trim().toLocaleLowerCase('fr')}|${artist.trim().toLocaleLowerCase('fr')}|${year}`)
+    const pressingId = stableId(`${albumId}|${label.trim().toLocaleLowerCase('fr')}|${catalogNumber.trim().toLocaleLowerCase('fr')}|${country.trim().toLocaleLowerCase('fr')}|${pressingYear}|${barcode}`)
+    const recordRef = editingId ? doc(db, 'records', editingId) : doc(collection(db, 'records'))
     const recordData = {
-      albumTitle: albumTitle.trim(), artist: artist.trim(), year, workType, genre: genre.trim(),
+      albumId, pressingId, copyId: recordRef.id,
+      album: { id: albumId, title: albumTitle.trim(), artists: normalizedArtists, mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), notes: albumNotes.trim() },
+      pressing: { id: pressingId, label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), year: pressingYear, barcode, format: vinylFormat, discCount, color: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(), specialFeatures: specialFeatures.trim() },
+      copy: { id: recordRef.id, owner: owner.trim(), acquisitionDate, price: price.trim(), source: source.trim(), notes: notes.trim() },
+      albumTitle: albumTitle.trim(), artist: artist.trim(), otherArtists: otherArtists.trim(), albumNotes: albumNotes.trim(), year, workType, genre: genre.trim(),
       label: label.trim(), catalogNumber: catalogNumber.trim(), country: country.trim(), pressingYear,
       vinylFormat, discCount, vinylColor: vinylColor.trim(), limitedEdition, editionNumber: editionNumber.trim(),
       specialFeatures: specialFeatures.trim(), barcode, owner: owner.trim(), acquisitionDate, price: price.trim(),
       source: source.trim(), notes: notes.trim(), updatedAt: serverTimestamp(), updatedBy: user.uid,
     }
     try {
-      if (editingId) await updateDoc(doc(db, 'records', editingId), recordData)
-      else await addDoc(collection(db, 'records'), { ...recordData, createdAt: serverTimestamp(), createdBy: user.uid })
+      await setDoc(recordRef, { ...recordData, ...(!editingId ? { createdAt: serverTimestamp(), createdBy: user.uid } : {}) }, { merge: true })
       setAddOpen(false); setEditingId(null)
-      setAlbumTitle(''); setArtist(''); setYear(''); setGenre(''); setLabel(''); setCatalogNumber('')
+      setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
       setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes('')
       setWorkType('Album'); setVinylFormat('33 tours'); setDiscCount('1'); setVinylColor('Noir'); setLimitedEdition(false)
@@ -178,7 +195,7 @@ function App() {
     if (!user) return
     const backup = {
       application: 'THE RECORD SANCTUARY',
-      formatVersion: 1,
+      formatVersion: 2,
       exportedAt: new Date().toISOString(),
       recordCount: records.length,
       records: records.map(({ id, ...record }) => ({ id, ...record })),
@@ -192,6 +209,37 @@ function App() {
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
+  }
+
+  async function restoreCollection(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !db || !user) return
+    setRestoreMessage('Lecture de la sauvegarde…')
+    try {
+      const parsed = JSON.parse(await file.text()) as { application?: string; records?: Array<Record<string, unknown>> }
+      if (parsed.application !== 'THE RECORD SANCTUARY' || !Array.isArray(parsed.records)) {
+        throw new Error('Ce fichier ne correspond pas à une sauvegarde THE RECORD SANCTUARY.')
+      }
+      if (!window.confirm(`Importer ${parsed.records.length} fiche(s) ? Les fiches portant le même identifiant seront mises à jour. Les autres fiches de la collection seront conservées.`)) {
+        setRestoreMessage('Import annulé.')
+        return
+      }
+      for (let offset = 0; offset < parsed.records.length; offset += 400) {
+        const batch = writeBatch(db)
+        const chunk = parsed.records.slice(offset, offset + 400)
+        for (const item of chunk) {
+          if (!item || typeof item !== 'object') continue
+          const id = typeof item.id === 'string' && item.id ? item.id : doc(collection(db, 'records')).id
+          const { id: ignoredId, ...data } = item
+          batch.set(doc(db, 'records', id), { ...data, restoredAt: serverTimestamp(), restoredBy: user.uid }, { merge: true })
+        }
+        await batch.commit()
+      }
+      setRestoreMessage(`${parsed.records.length} fiche(s) importée(s).`)
+    } catch (err) {
+      setRestoreMessage(err instanceof Error ? err.message : 'Impossible de lire ou importer cette sauvegarde.')
+    }
   }
 
   return (
@@ -226,7 +274,7 @@ function App() {
         <div className="collection-toolbar collection-controls">
           <label className="collection-filter owner-select"><Disc3 size={21}/><div><span className="filter-label">PROPRIÉTAIRE</span><select value={ownerFilter} onChange={e=>setOwnerFilter(e.target.value)}><option value="Tous">Toute la collection</option>{Array.from(new Set(records.map(r=>r.owner).filter(Boolean))).sort((x,y)=>x.localeCompare(y,'fr')).map(name=><option key={name} value={name}>{name}</option>)}</select></div><ChevronDown size={19}/></label>
           <label className="collection-search"><Search size={18}/><input aria-label="Rechercher un disque" placeholder="Album, artiste, label, code-barres…" value={searchText} onChange={e=>setSearchText(e.target.value)}/></label>
-          {user && <button className="backup-button" onClick={exportCollection}><Download size={16}/> Sauvegarder la collection</button>}
+          {user && <div className="backup-actions"><button className="backup-button" onClick={exportCollection}><Download size={16}/> Sauvegarder la collection</button><button className="restore-button" onClick={() => restoreInputRef.current?.click()}>Restaurer une sauvegarde</button><input ref={restoreInputRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={restoreCollection}/>{restoreMessage && <span className="backup-status">{restoreMessage}</span>}</div>}
         </div>
         <div className="section-subheading"><div><p className="eyebrow">VOS VINYLES</p><h2>Les disques</h2></div><span className="result-count">{filteredRecords.length} résultat{filteredRecords.length>1?'s':''}</span></div>
         {recordsLoading ? <div className="empty-library"><p>Chargement de la collection…</p></div> : recordsError ? <div className="setup-notice"><Shield size={18}/><p>{recordsError}</p></div> : records.length===0 ? <div className="empty-library">
@@ -234,7 +282,7 @@ function App() {
           <p>Ajoute le premier disque : il apparaîtra ici et sera consultable par les visiteurs.</p>
           {user ? <button className="primary-button" onClick={openAdd}><Plus size={17}/> Ajouter un vinyle</button> : <p className="visitor-hint">L'ajout des disques est réservé à l'administrateur.</p>}
         </div> : <div className="record-list">{filteredRecords.map(record => <article className="record-card" key={record.id}>
-          <div className="record-card-disc"><Disc3 size={34}/></div><div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{record.artist}{record.year ? ` · ${record.year}` : ''}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p></div>
+          <div className="record-card-disc"><Disc3 size={34}/></div><div className="record-card-info"><h3>{record.albumTitle}</h3><p className="record-artist">{[record.artist,record.otherArtists,record.year].filter(Boolean).join(' · ')}</p><p className="record-meta">{[record.label,record.pressingYear,record.vinylFormat,record.vinylColor].filter(Boolean).join(' · ')}</p><span className="record-owner">Exemplaire de {record.owner || '—'}</span><p className="record-meta record-extra">{[record.workType,record.genre,record.country,record.catalogNumber,record.barcode,record.discCount ? record.discCount+' disque(s)' : '',record.limitedEdition?'Édition limitée':'',record.editionNumber,record.specialFeatures,record.acquisitionDate,record.price?record.price+' €':'',record.source,record.notes].filter(Boolean).join(' · ')}</p></div>
           {user && <div className="record-actions"><button className="record-edit" onClick={()=>openEdit(record)} aria-label={`Modifier ${record.albumTitle}`}>Modifier</button><button className="record-delete" onClick={()=>removeRecord(record.id)} aria-label={`Supprimer ${record.albumTitle}`}><X size={17}/></button></div>}
         </article>)}</div>}
         {records.length>0 && filteredRecords.length===0 && <p className="no-results">Aucun disque ne correspond à cette recherche.</p>}
@@ -263,9 +311,11 @@ function App() {
               <div className="form-grid">
                 <div className="field full"><label htmlFor="album-title">TITRE DE L’ALBUM *</label><input id="album-title" value={albumTitle} onChange={e=>setAlbumTitle(e.target.value)} placeholder="Titre de l’album" required/></div>
                 <div className="field full"><label htmlFor="main-artist">ARTISTE PRINCIPAL *</label><input id="main-artist" value={artist} onChange={e=>setArtist(e.target.value)} placeholder="Nom de l’artiste ou du groupe" required/></div>
+                <div className="field full"><label htmlFor="other-artists">AUTRES ARTISTES / COLLABORATEURS</label><input id="other-artists" value={otherArtists} onChange={e=>setOtherArtists(e.target.value)} placeholder="Sépare les noms par une virgule ou un point-virgule"/><p className="field-help">Utile pour les collaborations et les compilations.</p></div>
                 <div className="field"><label htmlFor="release-year">ANNÉE DE PREMIÈRE PUBLICATION</label><input id="release-year" value={year} onChange={e=>setYear(e.target.value.replace(/\D/g,'').slice(0,4))} inputMode="numeric" placeholder="Ex. 2022" maxLength={4}/></div>
                 <div className="field"><label htmlFor="work-type">TYPE D’ŒUVRE</label><select id="work-type" value={workType} onChange={e=>setWorkType(e.target.value)}><option>Album</option><option>EP</option><option>Single</option><option>Compilation</option><option>Bande originale</option><option>Autre</option></select></div>
                 <div className="field full"><label htmlFor="genre">GENRE MUSICAL</label><input id="genre" value={genre} onChange={e=>setGenre(e.target.value)} placeholder="Ex. Rock, Metal, Jazz…"/></div>
+                <div className="field full"><label htmlFor="album-notes">DESCRIPTION / NOTES SUR L’ŒUVRE</label><textarea id="album-notes" rows={3} value={albumNotes} onChange={e=>setAlbumNotes(e.target.value)} placeholder="Contexte, particularités de l’album, informations complémentaires…"/></div>
               </div>
               <div className="wizard-actions"><button className="primary-button" disabled={!albumTitle.trim()||!artist.trim()} onClick={()=>setAddStep(2)}>Continuer <ArrowRight size={16}/></button></div>
             </> : addStep===2 ? <>
@@ -296,7 +346,7 @@ function App() {
               {recordMessage && <p className="error-message">{recordMessage}</p>}
               <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(2)}><ArrowLeft size={15}/> Retour au pressage</button><button className="primary-button" disabled={!owner.trim()||savingRecord} onClick={saveRecord}>{savingRecord?'Enregistrement…':editingId?'Enregistrer les modifications':'Enregistrer le vinyle'} <Plus size={16}/></button></div>
             </>}
-            <p className="form-disclaimer">L’enregistrement est effectué dans la collection partagée. Les photos et la recherche catalogue seront ajoutées dans une prochaine version.</p>
+            <p className="form-disclaimer">Les informations de l’œuvre, du pressage et de chaque exemplaire sont enregistrées dans la fiche. Les photos partagées et le catalogue externe restent à intégrer.</p>
           </section>
         </div>
       )}
