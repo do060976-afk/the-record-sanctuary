@@ -364,3 +364,18 @@
 .record-delete:hover{color:#e6a1a1}
 .add-another{display:flex;align-items:center;gap:9px;margin:18px auto 0}
 @media(max-width:700px){.record-list{grid-template-columns:1fr;gap:9px}.record-card{padding:13px;gap:12px}.record-card-disc{width:54px;height:54px;flex-basis:54px}.record-card-info h3{font-size:15px}.record-meta{font-size:9px}}
+
+
+/* Recherche et filtre de la collection */
+.collection-controls{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(260px,1.2fr);gap:12px}
+.owner-select{margin:0;cursor:pointer}
+.owner-select select{width:100%;border:0;outline:0;background:transparent;color:var(--ivory);font-family:Cinzel,serif;font-size:16px;appearance:none;cursor:pointer}
+.owner-select select option{background:#17101c;color:#eee7df}
+.collection-search{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 18px;border:1px solid var(--line);background:rgba(15,11,18,.9);color:var(--gold)}
+.collection-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ivory);font-size:13px}
+.collection-search input::placeholder{color:#887b8d}
+.record-actions{display:flex;align-items:center;gap:7px;align-self:flex-start}
+.record-edit{border:1px solid rgba(195,154,99,.3);background:rgba(65,42,72,.4);color:#e8d1ad;padding:7px 10px;font-size:10px}
+.record-extra{margin:8px 0 0;line-height:1.7;overflow-wrap:anywhere}
+.no-results{text-align:center;padding:35px 12px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.collection-controls{grid-template-columns:1fr;gap:8px}.owner-select select{font-size:14px}.collection-search{min-height:58px;padding:10px 13px}.record-actions{flex-direction:column}.record-edit{font-size:9px;padding:6px 8px}}
