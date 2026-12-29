@@ -675,8 +675,7 @@ function App() {
           <h1 className="cover-title">THE RECORD<br/><span>SANCTUARY</span></h1>
           <p className="cover-tagline">Une collection. Des milliers de sillons. Une passion sans compromis.</p>
           <nav className="cover-navigation" aria-label="Navigation principale">
-            <button onClick={goToCollection}><Disc3 size={16}/> La collection</button>
-            <button onClick={goToCollection}><Search size={16}/> Explorer</button>
+            <button onClick={goToCollection}><Disc3 size={16}/> Découvrir la collection</button>
             <button onClick={() => { setLoginOpen(true); setError('') }}><LockKeyhole size={15}/> Administration</button>
           </nav>
         </div>
