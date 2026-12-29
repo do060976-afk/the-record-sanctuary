@@ -3,7 +3,7 @@ import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
-type VinylRecord = { id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
+type VinylRecord = { id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
@@ -31,6 +31,7 @@ function App() {
   const [year, setYear] = useState('')
   const [workType, setWorkType] = useState('Album')
   const [genre, setGenre] = useState('')
+  const [subgenre, setSubgenre] = useState('')
   const [barcode, setBarcode] = useState('')
   const [label, setLabel] = useState('')
   const [catalogNumber, setCatalogNumber] = useState('')
@@ -85,7 +86,7 @@ function App() {
           id: item.id, albumId: String(item.albumId || ''), pressingId: String(item.pressingId || ''),
           albumTitle: value(album, 'title'), artist: value(album, 'mainArtist'),
           otherArtists: Array.isArray(album?.artists) ? album.artists.filter(name => typeof name === 'string' && name !== value(album, 'mainArtist')).join(', ') : '',
-          albumNotes: value(album, 'notes'), year: value(album, 'firstReleaseYear'), workType: value(album, 'workType'), genre: value(album, 'genre'),
+          albumNotes: value(album, 'notes'), year: value(album, 'firstReleaseYear'), workType: value(album, 'workType'), genre: value(album, 'genre'), subgenre: value(album, 'subgenre'),
           label: value(pressing, 'label'), catalogNumber: value(pressing, 'catalogNumber'), country: value(pressing, 'country'),
           pressingYear: value(pressing, 'year'), barcode: value(pressing, 'barcode'), vinylFormat: value(pressing, 'format'),
           discCount: value(pressing, 'discCount'), vinylColor: value(pressing, 'color'), limitedEdition: Boolean(pressing?.limitedEdition),
@@ -163,7 +164,7 @@ function App() {
   function openEdit(record: VinylRecord) {
     setEditingId(record.id)
     setAlbumTitle(record.albumTitle || ''); setArtist(record.artist || ''); setOtherArtists(record.otherArtists || ''); setAlbumNotes(record.albumNotes || ''); setYear(record.year || '')
-    setWorkType(record.workType || 'Album'); setGenre(record.genre || '')
+    setWorkType(record.workType || 'Album'); setGenre(record.genre || ''); setSubgenre(record.subgenre || '')
     setLabel(record.label || ''); setCatalogNumber(record.catalogNumber || ''); setCountry(record.country || '')
     setPressingYear(record.pressingYear || ''); setVinylFormat(record.vinylFormat || '33 tours')
     setDiscCount(record.discCount || '1'); setVinylColor(record.vinylColor || 'Noir')
@@ -183,7 +184,7 @@ function App() {
     const recordRef = editingId ? doc(db, 'records', editingId) : doc(collection(db, 'records'))
     const albumData = {
       entityType: 'album', id: albumId, title: albumTitle.trim(), artists: normalizedArtists,
-      mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), notes: albumNotes.trim(),
+      mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), subgenre: subgenre.trim(), notes: albumNotes.trim(),
       updatedAt: serverTimestamp(), updatedBy: user.uid,
     }
     const pressingData = {
@@ -203,7 +204,7 @@ function App() {
       batch.set(recordRef, { ...copyData, ...(!editingId ? { createdAt: serverTimestamp(), createdBy: user.uid } : {}) }, { merge: true })
       await batch.commit()
       setAddOpen(false); setEditingId(null)
-      setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setLabel(''); setCatalogNumber('')
+      setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setSubgenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
       setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes('')
       setWorkType('Album'); setVinylFormat('33 tours'); setDiscCount('1'); setVinylColor('Noir'); setLimitedEdition(false)
@@ -275,7 +276,7 @@ function App() {
           const otherArtists = typeof item.otherArtists === 'string' ? item.otherArtists.split(/[,;\n]/).map(name => name.trim()).filter(Boolean) : []
           batch.set(doc(db, 'records', `album_${albumId}`), {
             entityType: 'album', id: albumId, title: albumTitle, mainArtist, artists: [mainArtist, ...otherArtists],
-            firstReleaseYear: year, workType: item.workType || 'Album', genre: item.genre || '',
+            firstReleaseYear: year, workType: item.workType || 'Album', genre: item.genre || '', subgenre: item.subgenre || '',
             notes: item.albumNotes || '', restoredAt: serverTimestamp(),
           }, { merge: true })
           batch.set(doc(db, 'records', `pressing_${pressingId}`), {
@@ -370,7 +371,8 @@ function App() {
                 <div className="field full"><label htmlFor="other-artists">AUTRES ARTISTES / COLLABORATEURS</label><input id="other-artists" value={otherArtists} onChange={e=>setOtherArtists(e.target.value)} placeholder="Sépare les noms par une virgule ou un point-virgule"/><p className="field-help">Utile pour les collaborations et les compilations.</p></div>
                 <div className="field"><label htmlFor="release-year">ANNÉE DE PREMIÈRE PUBLICATION</label><input id="release-year" value={year} onChange={e=>setYear(e.target.value.replace(/\D/g,'').slice(0,4))} inputMode="numeric" placeholder="Ex. 2022" maxLength={4}/></div>
                 <div className="field"><label htmlFor="work-type">TYPE D’ŒUVRE</label><select id="work-type" value={workType} onChange={e=>setWorkType(e.target.value)}><option>Album</option><option>EP</option><option>Single</option><option>Compilation</option><option>Bande originale</option><option>Autre</option></select></div>
-                <div className="field full"><label htmlFor="genre">GENRE MUSICAL</label><input id="genre" value={genre} onChange={e=>setGenre(e.target.value)} placeholder="Ex. Rock, Metal, Jazz…"/></div>
+                <div className="field"><label htmlFor="genre">GENRE MUSICAL</label><input id="genre" list="genre-options" value={genre} onChange={e=>setGenre(e.target.value)} placeholder="Ex. Metal"/><datalist id="genre-options"><option value="Rock"/><option value="Metal"/><option value="Jazz"/><option value="Blues"/><option value="Classique"/><option value="Électronique"/><option value="Pop"/><option value="Folk"/><option value="Punk"/><option value="Reggae"/></datalist></div>
+                <div className="field"><label htmlFor="subgenre">SOUS-GENRE</label><input id="subgenre" list="subgenre-options" value={subgenre} onChange={e=>setSubgenre(e.target.value)} placeholder="Ex. Heavy Metal"/><datalist id="subgenre-options"><option value="Heavy Metal"/><option value="Thrash Metal"/><option value="Death Metal"/><option value="Black Metal"/><option value="Doom Metal"/><option value="Power Metal"/><option value="Progressive Rock"/><option value="Hard Rock"/><option value="Alternative Rock"/><option value="Punk Rock"/></datalist></div>
                 <div className="field full"><label htmlFor="album-notes">DESCRIPTION / NOTES SUR L’ŒUVRE</label><textarea id="album-notes" rows={3} value={albumNotes} onChange={e=>setAlbumNotes(e.target.value)} placeholder="Contexte, particularités de l’album, informations complémentaires…"/></div>
               </div>
               <div className="wizard-actions"><button className="primary-button" disabled={!albumTitle.trim()||!artist.trim()} onClick={()=>setAddStep(2)}>Continuer <ArrowRight size={16}/></button></div>
