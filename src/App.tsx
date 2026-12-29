@@ -608,7 +608,7 @@ function App() {
       if (lines.length < 2) throw new Error('Le fichier ne contient aucune ligne de données.')
       const headers = parseCsvLine(lines[0]).map(value => value.trim().toLocaleLowerCase('fr'))
       const get = (row: string[], name: string) => row[headers.indexOf(name.toLocaleLowerCase('fr'))] || ''
-      const imported = lines.slice(1).map(parseCsvLine)
+      const imported = lines.slice(1).map(line => parseCsvLine(line))
       let count = 0
       for (const row of imported) {
         const title = get(row,'Album').trim(), mainArtist = get(row,'Artiste').trim(), copyOwner = get(row,'Propriétaire').trim()
