@@ -1,16 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Les fiches de la collection sont consultables publiquement.
-    match /records/{recordId} {
-      allow read: if true;
-
-      // Seul le compte administrateur autorisé peut modifier les fiches.
-      allow create, update, delete: if request.auth != null
+    function isAdmin() {
+      return request.auth != null
         && request.auth.uid == 'UeAVRtVANkcaeq6w56HQMQ45Lvj1';
     }
 
-    // Les autres collections restent interdites tant que leurs règles
-    // dédiées n'ont pas été définies.
+    // Albums, pressages et exemplaires : lecture publique, écriture administrateur.
+    match /records/{recordId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Une photo par document, afin de rester largement sous la limite Firestore de 1 Mio.
+    match /recordPhotos/{photoId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.copyId is string
+        && request.resource.data.dataUrl is string
+        && request.resource.data.dataUrl.size() <= 700000;
+      allow delete: if isAdmin();
+    }
   }
 }
