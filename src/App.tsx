@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
-import { collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, getDocs, getDocsFromCache, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore'
 type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
 type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
@@ -42,6 +42,12 @@ async function compressPhoto(source: File | string): Promise<string> {
   }
 }
 
+async function getCachedOrServerPhotoDocs(database: NonNullable<typeof db>, copyId: string) {
+  const photoQuery = query(collection(database, 'recordPhotos'), where('copyId', '==', copyId))
+  try { return await getDocs(photoQuery) }
+  catch { return getDocsFromCache(photoQuery) }
+}
+
 async function saveRecordPhotoSet(copyId: string, photos: RecordPhotos, database: NonNullable<typeof db>) {
   const entries: Array<{ kind: PhotoKind; values: string[] }> = [
     { kind: 'front', values: photos.front ? [photos.front] : [] },
@@ -61,7 +67,7 @@ async function saveRecordPhotoSet(copyId: string, photos: RecordPhotos, database
       })
     }
   }
-  const existing = await getDocs(query(collection(database, 'recordPhotos'), where('copyId', '==', copyId)))
+  const existing = await getCachedOrServerPhotoDocs(database, copyId)
   for (const photoDoc of existing.docs) if (!keep.has(photoDoc.id)) await deleteDoc(photoDoc.ref)
 }
 
@@ -339,7 +345,7 @@ function App() {
     if (!db || !user || !window.confirm(`Supprimer l’exemplaire « ${record.albumTitle} » de ${record.owner || 'la collection'} ?`)) return
     try {
       await deleteDoc(doc(db, 'records', record.id))
-      const oldPhotos = await getDocs(query(collection(db, 'recordPhotos'), where('copyId', '==', record.id)))
+      const oldPhotos = await getCachedOrServerPhotoDocs(db, record.id)
       await Promise.all(oldPhotos.docs.map(photoDoc => deleteDoc(photoDoc.ref)))
       const remaining = records.filter(item => item.id !== record.id)
       if (record.pressingId && !remaining.some(item => item.pressingId === record.pressingId)) {
