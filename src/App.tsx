@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LockKeyhole, LogOut, Search, X, Eye, EyeOff, Disc3, Shield } from 'lucide-react'
+import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, adminEmail, firebaseConfigured } from './firebase'
 
