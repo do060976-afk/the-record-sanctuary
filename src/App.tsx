@@ -96,6 +96,33 @@ function stableId(value: string) {
   return (hash >>> 0).toString(36)
 }
 
+function parseTracklist(value: string) {
+  const groups: Array<{ side: string | null; tracks: string[]; start: number }> = []
+  let currentSide: string | null = null
+  let count = 0
+  for (const rawLine of value.split(/\\r?\\n/)) {
+    let line = rawLine.trim()
+    if (!line) continue
+    const face = line.match(/^face\\s+([A-D])$/i)
+    if (face) { currentSide = face[1].toUpperCase(); continue }
+    const numberedSide = line.match(/^([A-D])\\s*\\d+\\s*[.)·:–—-]?\\s*(.*)$/i)
+    if (numberedSide) {
+      currentSide = numberedSide[1].toUpperCase()
+      line = numberedSide[2].trim()
+    } else {
+      line = line.replace(/^\\d+\\s*[.)·:–—-]\\s*/, '')
+    }
+    let group = groups[groups.length - 1]
+    if (!group || group.side !== currentSide) {
+      group = { side: currentSide, tracks: [], start: count + 1 }
+      groups.push(group)
+    }
+    group.tracks.push(line)
+    count++
+  }
+  return groups
+}
+
 function App() {
   const [user, setUser] = useState<User | null>(null)
   const [secret, setSecret] = useState('')
@@ -846,7 +873,7 @@ function App() {
                     {detailRecord.subgenre && <div><span>Sous-genre</span><strong>{detailRecord.subgenre}</strong></div>}
                   </div>
                   {detailRecord.albumNotes && <p className="detail-description">{detailRecord.albumNotes}</p>}
-                  {detailRecord.tracklist && <div className="detail-tracklist"><p className="eyebrow">LISTE DES MORCEAUX</p><ol>{detailRecord.tracklist.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol></div>}
+                  {detailRecord.tracklist && <div className="detail-tracklist">{parseTracklist(detailRecord.tracklist).map((group, groupIndex) => <section className="detail-tracklist-side" key={`${group.side || 'list'}-${groupIndex}`}>{group.side ? <p className="eyebrow">Face {group.side}</p> : parseTracklist(detailRecord.tracklist).length === 1 ? <p className="eyebrow">LISTE DES MORCEAUX</p> : null}<ol start={group.start}>{group.tracks.map((line, index) => <li key={`${groupIndex}-${index}-${line}`}>{line}</li>)}</ol></section>)}</div>}
                 </section>
                 <section className="detail-group">
                   <p className="eyebrow">L’ÉDITION / PRESSAGE</p>
