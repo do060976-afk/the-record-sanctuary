@@ -6,7 +6,7 @@ import { collection, deleteDoc, deleteField, doc, getDocs, getDocsFromCache, onS
 type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
 type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
-type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
+type VinylRecord = { tracklist?: string; photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: string; zoom: number; offsetX: number; offsetY: number; rotation: number; selection: { x: number; y: number; width: number; height: number }; replaceUrl?: string; replaceIndex?: number }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
@@ -110,6 +110,7 @@ function App() {
   const [artist, setArtist] = useState('')
   const [otherArtists, setOtherArtists] = useState('')
   const [albumNotes, setAlbumNotes] = useState('')
+  const [tracklist, setTracklist] = useState('')
   const [year, setYear] = useState('')
   const [workType, setWorkType] = useState('Album')
   const [genre, setGenre] = useState('')
@@ -138,6 +139,7 @@ function App() {
   const cropImageRef = useRef<HTMLImageElement>(null)
   const cropStartRef = useRef<{ x: number; y: number } | null>(null)
   const [records, setRecords] = useState<VinylRecord[]>([])
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
   const [recordsLoading, setRecordsLoading] = useState(true)
   const [recordsError, setRecordsError] = useState('')
   const [savingRecord, setSavingRecord] = useState(false)
@@ -168,6 +170,13 @@ function App() {
   const streamRef = useRef<MediaStream | null>(null)
 
   useEffect(() => {
+    const updateOnline = () => setIsOnline(navigator.onLine)
+    window.addEventListener('online', updateOnline)
+    window.addEventListener('offline', updateOnline)
+    return () => { window.removeEventListener('online', updateOnline); window.removeEventListener('offline', updateOnline) }
+  }, [])
+
+  useEffect(() => {
     if (!auth) return
     return onAuthStateChanged(auth, setUser)
   }, [])
@@ -193,7 +202,7 @@ function App() {
           id: item.id, albumId: String(item.albumId || ''), pressingId: String(item.pressingId || ''),
           albumTitle: value(album, 'title'), artist: value(album, 'mainArtist'),
           otherArtists: Array.isArray(album?.artists) ? album.artists.filter(name => typeof name === 'string' && name !== value(album, 'mainArtist')).join(', ') : '',
-          albumNotes: value(album, 'notes'), year: value(album, 'firstReleaseYear'), workType: value(album, 'workType'), genre: value(album, 'genre'), subgenre: value(album, 'subgenre'),
+          albumNotes: value(album, 'notes'), tracklist: value(album, 'tracklist'), year: value(album, 'firstReleaseYear'), workType: value(album, 'workType'), genre: value(album, 'genre'), subgenre: value(album, 'subgenre'),
           label: value(pressing, 'label'), catalogNumber: value(pressing, 'catalogNumber'), country: value(pressing, 'country'),
           pressingYear: value(pressing, 'year'), barcode: value(pressing, 'barcode'), vinylFormat: value(pressing, 'format'),
           discCount: value(pressing, 'discCount'), vinylColor: value(pressing, 'color'), limitedEdition: Boolean(pressing?.limitedEdition),
@@ -324,7 +333,7 @@ function App() {
   const openAdd = () => { setAddOpen(true); setAddStep(1); setEntryMode('manual'); setScanMessage(''); setPhotos(emptyPhotos()); setPhotoMessage(''); setEditingId(null) }
   function openEdit(record: VinylRecord) {
     setEditingId(record.id)
-    setAlbumTitle(record.albumTitle || ''); setArtist(record.artist || ''); setOtherArtists(record.otherArtists || ''); setAlbumNotes(record.albumNotes || ''); setYear(record.year || '')
+    setAlbumTitle(record.albumTitle || ''); setArtist(record.artist || ''); setOtherArtists(record.otherArtists || ''); setAlbumNotes(record.albumNotes || ''); setTracklist(record.tracklist || ''); setYear(record.year || '')
     setWorkType(record.workType || 'Album'); setGenre(record.genre || ''); setSubgenre(record.subgenre || '')
     setLabel(record.label || ''); setCatalogNumber(record.catalogNumber || ''); setCountry(record.country || '')
     setPressingYear(record.pressingYear || ''); setVinylFormat(record.vinylFormat || '33 tours')
@@ -512,7 +521,7 @@ function App() {
     const recordRef = editingId ? doc(db, 'records', editingId) : doc(collection(db, 'records'))
     const albumData = {
       entityType: 'album', id: albumId, title: albumTitle.trim(), artists: normalizedArtists,
-      mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), subgenre: subgenre.trim(), notes: albumNotes.trim(),
+      mainArtist: artist.trim(), firstReleaseYear: year, workType, genre: genre.trim(), subgenre: subgenre.trim(), notes: albumNotes.trim(), tracklist: tracklist.trim(),
       updatedAt: serverTimestamp(), updatedBy: user.uid,
     }
     const pressingData = {
@@ -534,7 +543,7 @@ function App() {
       setEditingId(recordRef.id)
       await saveRecordPhotoSet(recordRef.id, photos, db)
       setAddOpen(false); setEditingId(null)
-      setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setSubgenre(''); setLabel(''); setCatalogNumber('')
+      setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setTracklist(''); setYear(''); setGenre(''); setSubgenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
       setOwner('Moi'); setAcquisitionDate(''); setPrice(''); setSource(''); setNotes(''); setPhotos(emptyPhotos()); setPhotoMessage('')
       setWorkType('Album'); setVinylFormat('33 tours'); setDiscCount('1'); setVinylColor('Noir'); setLimitedEdition(false)
@@ -579,8 +588,8 @@ function App() {
   useEffect(() => { localStorage.setItem('trs-favorites', JSON.stringify(favorites)) }, [favorites])
   const toggleFavorite = (id: string) => setFavorites(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
   const exportCsv = () => {
-    const headers = ['Artiste','Album','Année de sortie','Type','Genre','Sous-genre','Autres artistes','Notes album','Label','Référence catalogue','Pays','Année pressage','Code-barres','Format','Nombre de disques','Couleur','Édition limitée','Numéro édition','Particularités','Propriétaire','Date acquisition','Prix','Provenance','Notes exemplaire']
-    const rows = filteredRecords.map(r => [r.artist,r.albumTitle,r.year,r.workType,r.genre,r.subgenre,r.otherArtists,r.albumNotes,r.label,r.catalogNumber,r.country,r.pressingYear,r.barcode,r.vinylFormat,r.discCount,r.vinylColor,r.limitedEdition?'Oui':'Non',r.editionNumber,r.specialFeatures,r.owner,r.acquisitionDate,r.price,r.source,r.notes])
+    const headers = ['Artiste','Album','Année de sortie','Type','Genre','Sous-genre','Autres artistes','Notes album','Tracklist','Label','Référence catalogue','Pays','Année pressage','Code-barres','Format','Nombre de disques','Couleur','Édition limitée','Numéro édition','Particularités','Propriétaire','Date acquisition','Prix','Provenance','Notes exemplaire']
+    const rows = filteredRecords.map(r => [r.artist,r.albumTitle,r.year,r.workType,r.genre,r.subgenre,r.otherArtists,r.albumNotes,r.tracklist,r.label,r.catalogNumber,r.country,r.pressingYear,r.barcode,r.vinylFormat,r.discCount,r.vinylColor,r.limitedEdition?'Oui':'Non',r.editionNumber,r.specialFeatures,r.owner,r.acquisitionDate,r.price,r.source,r.notes])
     const csv = [headers,...rows].map(row => row.map(value => `"${String(value || '').replace(/"/g,'""')}"`).join(';')).join('\\r\\n')
     const blob = new Blob(['\\ufeff',csv], { type:'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href=url; link.download='the-record-sanctuary.csv'; link.click(); URL.revokeObjectURL(url)
@@ -668,7 +677,10 @@ function App() {
     if (!user) return
     const backup = {
       application: 'THE RECORD SANCTUARY',
-      formatVersion: 2,
+      formatVersion: 3,
+      photosIncluded: true,
+      exportedBy: user.uid,
+      photoCount: records.reduce((sum, record) => sum + [record.photos?.front, record.photos?.back, record.photos?.disc, ...(record.photos?.labels || []), ...(record.photos?.additional || [])].filter(Boolean).length, 0),
       exportedAt: new Date().toISOString(),
       recordCount: records.length,
       records: records.map(({ id, ...record }) => ({ id, ...record })),
@@ -690,11 +702,11 @@ function App() {
     if (!file || !db || !user) return
     setRestoreMessage('Lecture de la sauvegarde…')
     try {
-      const parsed = JSON.parse(await file.text()) as { application?: string; records?: Array<Record<string, unknown>> }
-      if (parsed.application !== 'THE RECORD SANCTUARY' || !Array.isArray(parsed.records)) {
+      const parsed = JSON.parse(await file.text()) as { application?: string; formatVersion?: number; photosIncluded?: boolean; records?: Array<Record<string, unknown>> }
+      if (parsed.application !== 'THE RECORD SANCTUARY' || !Array.isArray(parsed.records) || ![2, 3].includes(parsed.formatVersion || 0)) {
         throw new Error('Ce fichier ne correspond pas à une sauvegarde THE RECORD SANCTUARY.')
       }
-      if (!window.confirm(`Importer ${parsed.records.length} fiche(s) ? Les fiches portant le même identifiant seront mises à jour. Les autres fiches de la collection seront conservées.`)) {
+      if (!window.confirm(`Restaurer ${parsed.records.length} exemplaire(s)${parsed.photosIncluded ? ' avec leurs photographies' : ''} ? Les fiches portant le même identifiant seront mises à jour. Les autres fiches de la collection seront conservées. Cette restauration fusionne les données : elle ne supprime pas les fiches absentes du fichier.`)) {
         setRestoreMessage('Import annulé.')
         return
       }
@@ -720,7 +732,7 @@ function App() {
           batch.set(doc(db, 'records', `album_${albumId}`), {
             entityType: 'album', id: albumId, title: albumTitle, mainArtist, artists: [mainArtist, ...otherArtists],
             firstReleaseYear: year, workType: item.workType || 'Album', genre: item.genre || '', subgenre: item.subgenre || '',
-            notes: item.albumNotes || '', restoredAt: serverTimestamp(),
+            notes: item.albumNotes || '', tracklist: item.tracklist || '', restoredAt: serverTimestamp(),
           }, { merge: true })
           batch.set(doc(db, 'records', `pressing_${pressingId}`), {
             entityType: 'pressing', id: pressingId, albumId, label, catalogNumber, country, year: pressingYear, barcode,
@@ -737,7 +749,7 @@ function App() {
         await batch.commit()
         for (const photoSet of restoredPhotoSets) await saveRecordPhotoSet(photoSet.id, photoSet.photos, db)
       }
-      setRestoreMessage(`${parsed.records.length} fiche(s) importée(s), photographies comprises.`)
+      setRestoreMessage(`${parsed.records.length} exemplaire(s) restauré(s). ${parsed.photosIncluded ? 'Photographies incluses.' : 'Sauvegarde ancienne : photos éventuellement absentes.'}`)
     } catch (err) {
       setRestoreMessage(err instanceof Error ? err.message : 'Impossible de lire ou importer cette sauvegarde.')
     }
@@ -766,6 +778,7 @@ function App() {
           <div className="collection-count"><strong>{records.length.toString().padStart(2, "0")}</strong><span>DISQUES</span></div>
         </div>
         {!firebaseConfigured && <div className="setup-notice"><Shield size={18}/><div><strong>Application en préparation</strong><p>La connexion Firebase sera activée après configuration du projet.</p></div></div>}
+        <div className={`connection-status ${isOnline ? 'is-online' : 'is-offline'}`} role="status"><span/>{isOnline ? 'Connexion réseau détectée · données Firestore mises en cache pour la consultation hors ligne.' : 'Hors connexion · consultation des données déjà mises en cache ; les modifications seront synchronisées au retour du réseau.'}</div>
         <div className="collection-overview collection-overview-expanded">
           <article className="overview-card overview-total"><Disc3 size={27}/><strong>{records.length.toString().padStart(2, '0')}</strong><span>EXEMPLAIRES</span></article>
           <article className="overview-card"><Layers size={27}/><strong>{new Set(records.map(r => r.pressingId || [r.artist,r.albumTitle,r.label,r.pressingYear].join('|'))).size}</strong><span>PRESSAGES</span></article>
@@ -832,6 +845,7 @@ function App() {
                     {detailRecord.subgenre && <div><span>Sous-genre</span><strong>{detailRecord.subgenre}</strong></div>}
                   </div>
                   {detailRecord.albumNotes && <p className="detail-description">{detailRecord.albumNotes}</p>}
+                  {detailRecord.tracklist && <div className="detail-tracklist"><p className="eyebrow">LISTE DES MORCEAUX</p><ol>{detailRecord.tracklist.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol></div>}
                 </section>
                 <section className="detail-group">
                   <p className="eyebrow">L’ÉDITION / PRESSAGE</p>
@@ -849,6 +863,7 @@ function App() {
                     {detailRecord.specialFeatures && <div className="detail-fact-wide"><span>Particularités</span><strong>{detailRecord.specialFeatures}</strong></div>}
                   </div>
                 </section>
+                <section className="detail-group detail-external-links"><p className="eyebrow">RETROUVER CETTE ÉDITION</p><div className="external-catalog-links"><a href={`https://musicbrainz.org/search?query=${encodeURIComponent(`${detailRecord.artist} ${detailRecord.albumTitle}`)}&type=release&method=indexed`} target="_blank" rel="noreferrer">MusicBrainz <ArrowRight size={13}/></a><a href={`https://www.discogs.com/search/?q=${encodeURIComponent(`${detailRecord.artist} ${detailRecord.albumTitle} ${detailRecord.catalogNumber}`)}&type=release`} target="_blank" rel="noreferrer">Discogs <ArrowRight size={13}/></a></div><p className="field-help">Les liens ouvrent une recherche externe ; les résultats peuvent différer selon l’édition.</p></section>
                 <section className="detail-group detail-copy-group">
                   <p className="eyebrow">L’EXEMPLAIRE</p>
                   <div className="detail-owner"><Users size={18}/><span>Dans la collection de</span><strong>{detailRecord.owner || '—'}</strong></div>
@@ -887,6 +902,7 @@ function App() {
                 <div className="field"><label htmlFor="genre">GENRE MUSICAL</label><input id="genre" list="genre-options" value={genre} onChange={e=>setGenre(e.target.value)} placeholder="Ex. Metal"/><datalist id="genre-options"><option value="Rock"/><option value="Metal"/><option value="Jazz"/><option value="Blues"/><option value="Classique"/><option value="Électronique"/><option value="Pop"/><option value="Folk"/><option value="Punk"/><option value="Reggae"/></datalist></div>
                 <div className="field"><label htmlFor="subgenre">SOUS-GENRE</label><input id="subgenre" list="subgenre-options" value={subgenre} onChange={e=>setSubgenre(e.target.value)} placeholder="Ex. Heavy Metal"/><datalist id="subgenre-options"><option value="Heavy Metal"/><option value="Thrash Metal"/><option value="Death Metal"/><option value="Black Metal"/><option value="Doom Metal"/><option value="Power Metal"/><option value="Progressive Rock"/><option value="Hard Rock"/><option value="Alternative Rock"/><option value="Punk Rock"/></datalist></div>
                 <div className="field full"><label htmlFor="album-notes">DESCRIPTION / NOTES SUR L’ŒUVRE</label><textarea id="album-notes" rows={3} value={albumNotes} onChange={e=>setAlbumNotes(e.target.value)} placeholder="Contexte, particularités de l’album, informations complémentaires…"/></div>
+                <div className="field full"><label htmlFor="album-tracklist">LISTE DES MORCEAUX</label><textarea id="album-tracklist" rows={6} value={tracklist} onChange={e=>setTracklist(e.target.value)} placeholder={'Une ligne par morceau, par exemple :\\nA1 · Intro\\nA2 · Premier titre\\nB1 · Dernier titre'}/><p className="field-help">Saisis les titres dans l’ordre du disque. Tu peux indiquer les faces A, B, C et D.</p></div>
               </div>
               <div className="wizard-actions"><button className="primary-button" disabled={!albumTitle.trim()||!artist.trim()} onClick={()=>setAddStep(2)}>Continuer <ArrowRight size={16}/></button></div>
             </> : addStep===2 ? <>
