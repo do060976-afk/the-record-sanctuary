@@ -2,16 +2,80 @@ import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, LogOut, X, Eye, EyeOff, Disc3, Shield, Users, Search, Mic2, CalendarDays, LibraryBig, Plus, ChevronDown, ScanLine, Camera, ArrowLeft, ArrowRight, Barcode, Download } from 'lucide-react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { auth, db, adminEmail, firebaseConfigured } from './firebase'
-import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore'
+type PhotoKind = 'front' | 'back' | 'disc' | 'labels' | 'additional'
 type RecordPhotos = { front?: string; back?: string; disc?: string; labels?: string[]; additional?: string[]; cover?: string }
+type StoredPhoto = { id: string; copyId: string; kind: PhotoKind; index: number; dataUrl: string; isCover?: boolean }
 type VinylRecord = { photos?: RecordPhotos; id: string; albumId?: string; pressingId?: string; otherArtists?: string; albumNotes?: string; subgenre?: string; albumTitle: string; artist: string; year: string; workType: string; genre: string; label: string; catalogNumber: string; country: string; pressingYear: string; vinylFormat: string; discCount: string; vinylColor: string; limitedEdition: boolean; editionNumber: string; specialFeatures: string; barcode: string; owner: string; acquisitionDate: string; price: string; source: string; notes: string }
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
 
-const cloudinaryCloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || ''
-const cloudinaryUploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || ''
+const PHOTO_LIMIT = 700_000
 const emptyPhotos = (): RecordPhotos => ({ labels: [], additional: [] })
+
+async function compressPhoto(source: File | string): Promise<string> {
+  if (typeof source === 'string' && !source.startsWith('data:image/')) return source
+  if (typeof source === 'string' && source.length <= PHOTO_LIMIT) return source
+  const objectUrl = source instanceof File ? URL.createObjectURL(source) : ''
+  const image = new Image()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve()
+      image.onerror = () => reject(new Error('Cette image ne peut pas être lue.'))
+      image.src = objectUrl || String(source)
+    })
+    const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Compression photo indisponible sur cet appareil.')
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.78, 0.66, 0.54, 0.42, 0.32]) {
+      const compressed = canvas.toDataURL('image/jpeg', quality)
+      if (compressed.length <= PHOTO_LIMIT) return compressed
+    }
+    throw new Error('Cette photo reste trop volumineuse après compression (limite : environ 700 Ko).')
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+  }
+}
+
+async function saveRecordPhotoSet(copyId: string, photos: RecordPhotos, database: NonNullable<typeof db>) {
+  const entries: Array<{ kind: PhotoKind; values: string[] }> = [
+    { kind: 'front', values: photos.front ? [photos.front] : [] },
+    { kind: 'back', values: photos.back ? [photos.back] : [] },
+    { kind: 'disc', values: photos.disc ? [photos.disc] : [] },
+    { kind: 'labels', values: photos.labels || [] },
+    { kind: 'additional', values: photos.additional || [] },
+  ]
+  const keep = new Set<string>()
+  for (const entry of entries) {
+    for (let index = 0; index < entry.values.length; index++) {
+      const dataUrl = await compressPhoto(entry.values[index])
+      const photoId = `${copyId}_${entry.kind}_${index}`
+      keep.add(photoId)
+      await setDoc(doc(database, 'recordPhotos', photoId), {
+        copyId, kind: entry.kind, index, dataUrl, isCover: photos.cover === entry.values[index], updatedAt: serverTimestamp(),
+      })
+    }
+  }
+  const existing = await getDocs(query(collection(database, 'recordPhotos'), where('copyId', '==', copyId)))
+  for (const photoDoc of existing.docs) if (!keep.has(photoDoc.id)) await deleteDoc(photoDoc.ref)
+}
+
+function hydrateRecordPhotos(copyId: string, stored: StoredPhoto[], legacy?: RecordPhotos): RecordPhotos {
+  const own = stored.filter(photo => photo.copyId === copyId && typeof photo.dataUrl === 'string')
+  const values = (kind: PhotoKind) => own.filter(photo => photo.kind === kind).sort((a, b) => a.index - b.index).map(photo => photo.dataUrl)
+  const front = values('front')[0] || legacy?.front
+  const back = values('back')[0] || legacy?.back
+  const disc = values('disc')[0] || legacy?.disc
+  const labels = values('labels').length ? values('labels') : legacy?.labels || []
+  const additional = values('additional').length ? values('additional') : legacy?.additional || []
+  const cover = own.find(photo => photo.isCover)?.dataUrl || legacy?.cover || front || back || disc || labels[0] || additional[0]
+  return { front, back, disc, labels, additional, cover }
+}
 
 function stableId(value: string) {
   let hash = 2166136261
@@ -79,11 +143,13 @@ function App() {
 
   useEffect(() => {
     if (!db) { setRecordsLoading(false); return }
-    return onSnapshot(collection(db, 'records'), snapshot => {
-      const raw = snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as Record<string, unknown> & { id: string })
-      const albums = new Map(raw.filter(item => item.entityType === 'album').map(item => [String(item.id), item]))
-      const pressings = new Map(raw.filter(item => item.entityType === 'pressing').map(item => [String(item.id), item]))
-      const rows = raw.filter(item => item.entityType !== 'album' && item.entityType !== 'pressing').map(item => {
+    let rawRecords: Array<Record<string, unknown> & { id: string }> | null = null
+    let storedPhotos: StoredPhoto[] | null = null
+    const publish = () => {
+      if (!rawRecords || !storedPhotos) return
+      const albums = new Map(rawRecords.filter(item => item.entityType === 'album').map(item => [String(item.id), item]))
+      const pressings = new Map(rawRecords.filter(item => item.entityType === 'pressing').map(item => [String(item.id), item]))
+      const rows = rawRecords.filter(item => item.entityType !== 'album' && item.entityType !== 'pressing').map(item => {
         if (item.entityType !== 'copy') return item as unknown as VinylRecord
         const album = albums.get(String(item.albumId))
         const pressing = pressings.get(String(item.pressingId))
@@ -91,6 +157,7 @@ function App() {
           const field = source?.[key]
           return typeof field === 'string' ? field : ''
         }
+        const legacy = item.photos && typeof item.photos === 'object' ? item.photos as RecordPhotos : undefined
         return {
           id: item.id, albumId: String(item.albumId || ''), pressingId: String(item.pressingId || ''),
           albumTitle: value(album, 'title'), artist: value(album, 'mainArtist'),
@@ -102,15 +169,27 @@ function App() {
           editionNumber: value(pressing, 'editionNumber'), specialFeatures: value(pressing, 'specialFeatures'),
           owner: value(item, 'owner'), acquisitionDate: value(item, 'acquisitionDate'), price: value(item, 'price'),
           source: value(item, 'source'), notes: value(item, 'notes'),
-          photos: item.photos && typeof item.photos === 'object' ? item.photos as RecordPhotos : emptyPhotos(),
+          photos: hydrateRecordPhotos(String(item.id), storedPhotos, legacy),
         } as VinylRecord
       })
       rows.sort((a,b) => (a.albumTitle || '').localeCompare(b.albumTitle || '', 'fr'))
       setRecords(rows); setRecordsLoading(false); setRecordsError('')
+    }
+    const unsubscribeRecords = onSnapshot(collection(db, 'records'), snapshot => {
+      rawRecords = snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as Record<string, unknown> & { id: string })
+      publish()
     }, () => {
       setRecordsLoading(false)
       setRecordsError('Impossible de charger la collection. Vérifie la configuration et les règles Firestore.')
     })
+    const unsubscribePhotos = onSnapshot(collection(db, 'recordPhotos'), snapshot => {
+      storedPhotos = snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as StoredPhoto)
+      publish()
+    }, () => {
+      setRecordsLoading(false)
+      setRecordsError('Lecture des photos refusée : publie aussi les règles Firestore de la collection recordPhotos.')
+    })
+    return () => { unsubscribeRecords(); unsubscribePhotos() }
   }, [])
 
   useEffect(() => {
@@ -186,25 +265,14 @@ function App() {
     setAddStep(1); setEntryMode('manual'); setRecordMessage(''); setAddOpen(true)
   }
 
-  async function uploadRecordPhotos(kind: 'front' | 'back' | 'disc' | 'labels' | 'additional', files: FileList | null) {
+  async function uploadRecordPhotos(kind: PhotoKind, files: FileList | null) {
     if (!files?.length) return
-    if (!cloudinaryCloudName || !cloudinaryUploadPreset) {
-      setPhotoMessage('Le stockage photo n’est pas encore configuré. Ajoute les deux variables Cloudinary dans les paramètres GitHub Actions.')
-      return
-    }
-    setPhotoUploading(true); setPhotoMessage('Envoi des photographies…')
+    setPhotoUploading(true); setPhotoMessage('Compression des photographies…')
     try {
       const uploaded: string[] = []
       for (const file of Array.from(files)) {
         if (!file.type.startsWith('image/')) throw new Error('Choisis uniquement des fichiers image.')
-        if (file.size > 10 * 1024 * 1024) throw new Error('Chaque photo doit peser 10 Mo maximum.')
-        const body = new FormData()
-        body.append('file', file)
-        body.append('upload_preset', cloudinaryUploadPreset)
-        const response = await fetch('https://api.cloudinary.com/v1_1/' + cloudinaryCloudName + '/image/upload', { method: 'POST', body })
-        const result = await response.json() as { secure_url?: string; error?: { message?: string } }
-        if (!response.ok || !result.secure_url) throw new Error(result.error?.message || 'Échec de l’envoi vers le stockage photo.')
-        uploaded.push(result.secure_url)
+        uploaded.push(await compressPhoto(file))
       }
       setPhotos(current => {
         const next = { ...current }
@@ -213,9 +281,9 @@ function App() {
         if (!next.cover) next.cover = uploaded[0]
         return next
       })
-      setPhotoMessage(uploaded.length + ' photo(s) envoyée(s). Pense à enregistrer la fiche.')
+      setPhotoMessage(uploaded.length + ' photo(s) compressée(s). Enregistre la fiche pour les synchroniser.')
     } catch (err) {
-      setPhotoMessage(err instanceof Error ? err.message : 'Impossible d’envoyer les photos.')
+      setPhotoMessage(err instanceof Error ? err.message : 'Impossible de traiter les photos.')
     } finally { setPhotoUploading(false) }
   }
 
@@ -249,7 +317,7 @@ function App() {
     }
     const copyData = {
       entityType: 'copy', albumId, pressingId, owner: owner.trim(), acquisitionDate, price: price.trim(),
-      source: source.trim(), notes: notes.trim(), photos, updatedAt: serverTimestamp(), updatedBy: user.uid,
+      source: source.trim(), notes: notes.trim(), photos: deleteField(), updatedAt: serverTimestamp(), updatedBy: user.uid,
     }
     try {
       const batch = writeBatch(db)
@@ -257,6 +325,8 @@ function App() {
       batch.set(doc(db, 'records', `pressing_${pressingId}`), pressingData, { merge: true })
       batch.set(recordRef, { ...copyData, ...(!editingId ? { createdAt: serverTimestamp(), createdBy: user.uid } : {}) }, { merge: true })
       await batch.commit()
+      setEditingId(recordRef.id)
+      await saveRecordPhotoSet(recordRef.id, photos, db)
       setAddOpen(false); setEditingId(null)
       setAlbumTitle(''); setArtist(''); setOtherArtists(''); setAlbumNotes(''); setYear(''); setGenre(''); setSubgenre(''); setLabel(''); setCatalogNumber('')
       setCountry(''); setPressingYear(''); setBarcode(''); setEditionNumber(''); setSpecialFeatures('')
@@ -269,6 +339,8 @@ function App() {
     if (!db || !user || !window.confirm(`Supprimer l’exemplaire « ${record.albumTitle} » de ${record.owner || 'la collection'} ?`)) return
     try {
       await deleteDoc(doc(db, 'records', record.id))
+      const oldPhotos = await getDocs(query(collection(db, 'recordPhotos'), where('copyId', '==', record.id)))
+      await Promise.all(oldPhotos.docs.map(photoDoc => deleteDoc(photoDoc.ref)))
       const remaining = records.filter(item => item.id !== record.id)
       if (record.pressingId && !remaining.some(item => item.pressingId === record.pressingId)) {
         await deleteDoc(doc(db, 'records', `pressing_${record.pressingId}`))
@@ -335,6 +407,7 @@ function App() {
       for (let offset = 0; offset < parsed.records.length; offset += 150) {
         const batch = writeBatch(db)
         const chunk = parsed.records.slice(offset, offset + 150)
+        const restoredPhotoSets: Array<{ id: string; photos: RecordPhotos }> = []
         for (const item of chunk) {
           if (!item || typeof item !== 'object') continue
           const id = typeof item.id === 'string' && item.id ? item.id : doc(collection(db, 'records')).id
@@ -349,6 +422,7 @@ function App() {
           const barcode = typeof item.barcode === 'string' ? item.barcode : ''
           const pressingId = typeof item.pressingId === 'string' ? item.pressingId : stableId(`${albumId}|${label.toLocaleLowerCase('fr')}|${catalogNumber.toLocaleLowerCase('fr')}|${country.toLocaleLowerCase('fr')}|${pressingYear}|${barcode}|${item.vinylFormat || '33 tours'}|${item.discCount || '1'}|${String(item.vinylColor || '').toLocaleLowerCase('fr')}|${Boolean(item.limitedEdition)}|${item.editionNumber || ''}|${String(item.specialFeatures || '').toLocaleLowerCase('fr')}`)
           const otherArtists = typeof item.otherArtists === 'string' ? item.otherArtists.split(/[,;\n]/).map(name => name.trim()).filter(Boolean) : []
+          restoredPhotoSets.push({ id, photos: item.photos && typeof item.photos === 'object' ? item.photos as RecordPhotos : emptyPhotos() })
           batch.set(doc(db, 'records', `album_${albumId}`), {
             entityType: 'album', id: albumId, title: albumTitle, mainArtist, artists: [mainArtist, ...otherArtists],
             firstReleaseYear: year, workType: item.workType || 'Album', genre: item.genre || '', subgenre: item.subgenre || '',
@@ -362,13 +436,14 @@ function App() {
           }, { merge: true })
           batch.set(doc(db, 'records', id), {
             entityType: 'copy', albumId, pressingId, owner: item.owner || '', acquisitionDate: item.acquisitionDate || '',
-            price: item.price || '', source: item.source || '', notes: item.notes || '', photos: item.photos || emptyPhotos(),
+            price: item.price || '', source: item.source || '', notes: item.notes || '', photos: deleteField(),
             restoredAt: serverTimestamp(), restoredBy: user.uid,
           }, { merge: true })
         }
         await batch.commit()
+        for (const photoSet of restoredPhotoSets) await saveRecordPhotoSet(photoSet.id, photoSet.photos, db)
       }
-      setRestoreMessage(`${parsed.records.length} fiche(s) importée(s).`)
+      setRestoreMessage(`${parsed.records.length} fiche(s) importée(s), photographies comprises.`)
     } catch (err) {
       setRestoreMessage(err instanceof Error ? err.message : 'Impossible de lire ou importer cette sauvegarde.')
     }
@@ -472,7 +547,7 @@ function App() {
               <div className="pressing-intro"><Users size={23}/><div><h3>Mon exemplaire</h3><p>Chaque exemplaire physique est rattaché à un propriétaire.</p></div></div>
               <div className="photo-manager">
                 <div className="pressing-intro"><Camera size={23}/><div><h3>Photographies de l’exemplaire</h3><p>Pochette, disque, étiquettes et vues complémentaires.</p></div></div>
-                {(!cloudinaryCloudName || !cloudinaryUploadPreset) && <p className="photo-setup-warning">Stockage distant à configurer : les photos seront partagées entre tous les visiteurs après activation de Cloudinary.</p>}
+                <p className="photo-setup-warning">Les photos sont compressées puis enregistrées dans Firestore, séparément des fiches, et mises en cache localement pour la consultation hors ligne.</p>
                 <div className="photo-upload-grid">
                   {([
                     ['front','Pochette avant',photos.front],
@@ -480,11 +555,11 @@ function App() {
                     ['disc','Disque',photos.disc],
                   ] as const).map(([kind,label,url]) => <div className="photo-slot" key={kind}>
                     <strong>{label}</strong>
-                    {url ? <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Retirer</button></div></div> : <label className="photo-pick">Ajouter une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading || !cloudinaryCloudName || !cloudinaryUploadPreset} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>}
+                    {url ? <div className="photo-preview"><img src={url} alt={label}/><div><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'Couverture':'Définir en couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)}>Retirer</button></div></div> : <label className="photo-pick">Ajouter une photo<input type="file" accept="image/*" capture="environment" disabled={photoUploading} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>}
                   </div>)}
                   {(['labels','additional'] as const).map(kind => <div className="photo-slot" key={kind}>
                     <strong>{kind==='labels'?'Étiquettes':'Photos supplémentaires'}</strong>
-                    <label className="photo-pick">Ajouter des photos<input type="file" accept="image/*" multiple disabled={photoUploading || !cloudinaryCloudName || !cloudinaryUploadPreset} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>
+                    <label className="photo-pick">Ajouter des photos<input type="file" accept="image/*" multiple disabled={photoUploading} onChange={e=>{void uploadRecordPhotos(kind,e.target.files);e.currentTarget.value=''}}/></label>
                     <div className="photo-thumbnails">{(photos[kind] || []).map(url=><div className="photo-thumb" key={url}><img src={url} alt={kind==='labels'?'Étiquette du disque':'Photo supplémentaire'}/><button type="button" onClick={()=>setPhotos(current=>({...current,cover:url}))}>{photos.cover===url?'★':'Couverture'}</button><button type="button" onClick={()=>removeRecordPhoto(kind,url)} aria-label="Retirer la photo">×</button></div>)}</div>
                   </div>)}
                 </div>
@@ -501,7 +576,7 @@ function App() {
               {recordMessage && <p className="error-message">{recordMessage}</p>}
               <div className="wizard-actions wizard-actions-split"><button className="secondary-button" onClick={()=>setAddStep(2)}><ArrowLeft size={15}/> Retour au pressage</button><button className="primary-button" disabled={!owner.trim()||savingRecord} onClick={saveRecord}>{savingRecord?'Enregistrement…':editingId?'Enregistrer les modifications':'Enregistrer le vinyle'} <Plus size={16}/></button></div>
             </>}
-            <p className="form-disclaimer">Les photos sont enregistrées avec l’exemplaire et consultables publiquement. Le stockage distant nécessite la configuration Cloudinary indiquée dans le guide du dépôt.</p>
+            <p className="form-disclaimer">Les photos sont compressées (1280 px maximum, environ 700 Ko chacune) et stockées dans des documents Firestore séparés. Elles sont consultables publiquement et mises en cache sur les appareils.</p>
           </section>
         </div>
       )}
