@@ -11,6 +11,8 @@ type CropDraft = { kind: PhotoKind; files: File[]; index: number; imageUrl: stri
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
+type MusicBrainzArtist = { id: string; name: string; disambiguation?: string; country?: string; type?: string; 'life-span'?: { begin?: string; end?: string }; relations?: Array<{ type?: string; direction?: string; artist?: { id?: string; name?: string; disambiguation?: string; type?: string } }> }
+type MusicBrainzArtistSearch = { artists?: MusicBrainzArtist[] }
 type MusicBrainzRelease = {
   id: string; title: string; date?: string; country?: string; barcode?: string;
   'artist-credit'?: Array<{ name?: string; artist?: { name?: string } }>;
@@ -183,6 +185,13 @@ function App() {
   const [artistInitial, setArtistInitial] = useState('Tous')
   const [groupByAlbum, setGroupByAlbum] = useState(false)
   const [timeMachineDecade, setTimeMachineDecade] = useState('1980')
+  const [wallGenre, setWallGenre] = useState('Tous')
+  const [genealogyQuery, setGenealogyQuery] = useState('')
+  const [genealogyMatches, setGenealogyMatches] = useState<MusicBrainzArtist[]>([])
+  const [genealogyArtist, setGenealogyArtist] = useState<MusicBrainzArtist | null>(null)
+  const [genealogyLoading, setGenealogyLoading] = useState(false)
+  const [genealogyMessage, setGenealogyMessage] = useState('Choisis un artiste de la collection ou recherche un groupe pour explorer ses connexions.')
+  const lastMusicBrainzRequestRef = useRef(0)
   const [csvImportMessage, setCsvImportMessage] = useState('')
   const csvInputRef = useRef<HTMLInputElement>(null)
   const [favorites, setFavorites] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('trs-favorites') || '[]') as string[] } catch { return [] } })
@@ -687,6 +696,66 @@ function App() {
   })
 
   const groupedAlbums = Array.from(new Map(filteredRecords.map(record => [record.albumId || stableId(`${record.artist}|${record.albumTitle}`), record])).values())
+
+  const collectionAlbums = Array.from(new Map(records.map(record => [record.albumId || stableId(record.artist + '|' + record.albumTitle), record])).values())
+  const wallGenres = Array.from(new Set(collectionAlbums.map(record => record.genre).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
+  const wallAlbums = collectionAlbums.filter(record => wallGenre === 'Tous' || record.genre === wallGenre).sort((a,b) => a.artist.localeCompare(b.artist, 'fr') || a.albumTitle.localeCompare(b.albumTitle, 'fr'))
+  const collectionArtists = Array.from(new Set(records.flatMap(record => [record.artist, ...(record.otherArtists || '').split(/[,;]/)]).map(value => value.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'fr'))
+
+  async function waitForMusicBrainzSlot() {
+    const elapsed = Date.now() - lastMusicBrainzRequestRef.current
+    if (elapsed < 1100) await new Promise(resolve => window.setTimeout(resolve, 1100 - elapsed))
+    lastMusicBrainzRequestRef.current = Date.now()
+  }
+
+  async function searchGenealogyArtist(name = genealogyQuery) {
+    const queryText = name.trim()
+    if (!queryText) { setGenealogyMessage('Saisis le nom d’un artiste ou d’un groupe.'); return }
+    setGenealogyQuery(queryText)
+    setGenealogyArtist(null)
+    setGenealogyMatches([])
+    setGenealogyLoading(true)
+    setGenealogyMessage('Recherche dans les archives MusicBrainz…')
+    try {
+      await waitForMusicBrainzSlot()
+      const response = await fetch(`https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(`artist:"${queryText}"`)}&fmt=json&limit=8`, { headers: { Accept: 'application/json' } })
+      if (!response.ok) throw new Error(`MusicBrainz répond avec le code ${response.status}. Réessaie plus tard.`)
+      const data = await response.json() as MusicBrainzArtistSearch
+      const matches = (data.artists || []).filter(item => item.id && item.name)
+      setGenealogyMatches(matches)
+      setGenealogyMessage(matches.length ? 'Plusieurs correspondances peuvent exister : sélectionne la bonne fiche.' : 'Aucun artiste trouvé. Essaie une autre orthographe.')
+    } catch (error) {
+      setGenealogyMessage(error instanceof Error ? error.message : 'Recherche indisponible. Tu peux réessayer.')
+    } finally { setGenealogyLoading(false) }
+  }
+
+  async function loadGenealogyRelations(candidate: MusicBrainzArtist) {
+    setGenealogyArtist(candidate)
+    setGenealogyMatches([])
+    setGenealogyLoading(true)
+    setGenealogyMessage('Exploration des relations entre artistes…')
+    try {
+      const cacheKey = `trs-mb-relations-${candidate.id}`
+      const cached = localStorage.getItem(cacheKey)
+      if (cached) {
+        const parsed = JSON.parse(cached) as MusicBrainzArtist
+        setGenealogyArtist({ ...candidate, relations: parsed.relations || [] })
+        setGenealogyMessage('Relations chargées depuis le cache local.')
+        setGenealogyLoading(false)
+        return
+      }
+      await waitForMusicBrainzSlot()
+      const response = await fetch(`https://musicbrainz.org/ws/2/artist/${candidate.id}?inc=artist-rels&fmt=json`, { headers: { Accept: 'application/json' } })
+      if (!response.ok) throw new Error(`MusicBrainz répond avec le code ${response.status}. Réessaie plus tard.`)
+      const data = await response.json() as MusicBrainzArtist
+      const enriched = { ...candidate, relations: data.relations || [] }
+      setGenealogyArtist(enriched)
+      localStorage.setItem(cacheKey, JSON.stringify({ relations: enriched.relations }))
+      setGenealogyMessage(enriched.relations?.length ? `${enriched.relations.length} relation(s) trouvée(s) dans MusicBrainz.` : 'Aucune relation entre artistes renseignée pour cette fiche.')
+    } catch (error) {
+      setGenealogyMessage(error instanceof Error ? error.message : 'Impossible de charger les relations.')
+    } finally { setGenealogyLoading(false) }
+  }
   const timeMachineDecades = ['1960', '1970', '1980', '1990', '2000', '2010', '2020']
   const timeMachineRecords = Array.from(new Map(records.filter(record => {
     const releaseYear = Number(record.year)
@@ -849,6 +918,25 @@ function App() {
           <button type="button" className={`browse-card ${browseMode==='year'?'active':''}`} onClick={()=>setBrowseMode(browseMode==='year'?null:'year')}><CalendarDays/><span>ANNÉES</span><small>{new Set(records.map(r=>r.year).filter(Boolean)).size} années de parution</small></button>
         </div>
         {browseMode && <div className="browse-results"><div className="browse-results-heading"><p className="eyebrow">PARCOURIR LA COLLECTION</p><button type="button" onClick={()=>setBrowseMode(null)}>Fermer</button></div><div className="browse-chips">{browseOptions.length ? browseOptions.map(value=><button type="button" key={value} onClick={()=>{setSearchText(value);setBrowseMode(null)}}>{value}</button>) : <p>Aucune entrée disponible dans cette catégorie.</p>}</div></div>}
+        <section className="living-library" aria-labelledby="living-library-title">
+          <div className="living-library-heading"><div><p className="eyebrow">LE MUSÉE DU VINYLE</p><h2 id="living-library-title">LA DISCOTHÈQUE <em>VIVANTE</em></h2><p>Les pochettes de la collection prennent place sur un mur d’exposition. Chaque ajout enrichit automatiquement la galerie.</p></div><div className="living-library-count"><strong>{collectionAlbums.length}</strong><span>ŒUVRES EXPOSÉES</span></div></div>
+          <div className="living-library-filters" aria-label="Filtrer le mur de pochettes"><button type="button" className={wallGenre==='Tous'?'active':''} onClick={()=>setWallGenre('Tous')}>Toute la galerie</button>{wallGenres.map(value=><button type="button" key={value} className={wallGenre===value?'active':''} onClick={()=>setWallGenre(value)}>{value}</button>)}</div>
+          {wallAlbums.length ? <div className="living-library-wall">{wallAlbums.map(record=><button type="button" className="living-library-tile" key={record.albumId||record.id} onClick={()=>showRecordDetails(record)} title={`${record.artist} — ${record.albumTitle}`}><span className="living-library-art">{record.photos?.cover||record.photos?.front?<img src={record.photos.cover||record.photos.front} alt={`Pochette de ${record.albumTitle}`} loading="lazy"/>:<span className="living-library-placeholder"><Disc3 size={34}/><small>POUCHETTE À AJOUTER</small></span>}</span><span className="living-library-caption"><strong>{record.albumTitle}</strong><small>{record.artist} · {record.year || 'Année inconnue'}</small></span></button>)}</div> : <p className="living-library-empty">Aucun album dans cette sélection.</p>}
+          <div className="living-library-footer"><span>COLLECTION EN MOUVEMENT</span><span>{wallAlbums.filter(record=>record.photos?.cover||record.photos?.front).length} POCHETTES PHOTOGRAPHIÉES</span></div>
+        </section>
+
+        <section className="rock-genealogy" aria-labelledby="rock-genealogy-title">
+          <div className="rock-genealogy-heading"><div><p className="eyebrow">LES HOMMES ET LES FEMMES DERRIÈRE LA MUSIQUE</p><h2 id="rock-genealogy-title">GÉNÉALOGISTE <em>DU ROCK</em></h2><p>Remonte les filiations musicales : membres, groupes associés et collaborations répertoriées dans MusicBrainz.</p></div><div className="genealogy-seal"><Users size={27}/><span>ROCK<br/>CONNECTIONS</span></div></div>
+          <div className="genealogy-search"><Search size={18}/><input aria-label="Rechercher un groupe ou artiste" value={genealogyQuery} onChange={event=>setGenealogyQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Enter') void searchGenealogyArtist()}} placeholder="Nom d’un groupe ou d’un musicien…"/><button type="button" onClick={()=>void searchGenealogyArtist()} disabled={genealogyLoading}>{genealogyLoading?'Recherche…':'Explorer'}</button></div>
+          <div className="genealogy-collection-artists"><span>OU PARTIR DE LA COLLECTION</span><div>{collectionArtists.slice(0,18).map(name=><button type="button" key={name} onClick={()=>void searchGenealogyArtist(name)}>{name}</button>)}</div></div>
+          {genealogyMessage && <p className="genealogy-message" role="status">{genealogyMessage}</p>}
+          {genealogyMatches.length>0 && <div className="genealogy-matches"><strong>CHOISIR LA BONNE CORRESPONDANCE</strong>{genealogyMatches.map(match=><button type="button" key={match.id} onClick={()=>void loadGenealogyRelations(match)}><span><b>{match.name}</b><small>{[match.type,match.country,match.disambiguation,match['life-span']?.begin].filter(Boolean).join(' · ')}</small></span><ArrowRight size={16}/></button>)}</div>}
+          {genealogyArtist && <div className="genealogy-network"><div className="genealogy-central"><span>ARTISTE EXPLORÉ</span><strong>{genealogyArtist.name}</strong><small>{[genealogyArtist.type,genealogyArtist.country,genealogyArtist['life-span']?.begin].filter(Boolean).join(' · ')}</small><a href={`https://musicbrainz.org/artist/${genealogyArtist.id}`} target="_blank" rel="noreferrer">Fiche MusicBrainz <ArrowRight size={13}/></a></div>
+            {genealogyArtist.relations?.length ? <div className="genealogy-relation-list">{genealogyArtist.relations.filter(relation=>relation.artist?.name).map((relation,index)=><article className="genealogy-relation" key={`${relation.artist?.id||relation.artist?.name}-${index}`}><span className="genealogy-relation-type">{relation.type || 'Relation'}</span><strong>{relation.artist?.name}</strong><small>{relation.artist?.type || 'Artiste'}{relation.direction==='backward'?' · relation inverse':''}</small></article>)}</div> : <p className="living-library-empty">MusicBrainz ne fournit pas de relation exploitable pour cet artiste.</p>}
+          </div>}
+          <p className="genealogy-disclaimer">Données externes MusicBrainz : elles peuvent être incomplètes ou ambiguës. La recherche est lancée à la demande et les relations consultées sont mises en cache sur cet appareil.</p>
+        </section>
+
         <section className="time-machine" aria-labelledby="time-machine-title">
           <div className="time-machine-topline"><span>CHRONO-ARCHIVES · SECTEUR  OUTATIME</span><span className="time-machine-status"><i/> SYSTÈME PRÊT</span></div>
           <div className="time-machine-heading">
