@@ -314,7 +314,7 @@ function App() {
   }, [scanOpen])
 
   async function searchBarcode(scannedCode?: string) {
-    const code = (scannedCode || barcode).replace(/\\D/g, '')
+    const code = (scannedCode ?? barcode).replace(/\\D/g, '')
     if (!code) { setMusicBrainzMessage('Saisis ou scanne un code-barres avant de lancer la recherche.'); return }
     setMusicBrainzLoading(true)
     setMusicBrainzResults([])
@@ -1026,11 +1026,16 @@ function App() {
             <div className="add-modal-head"><p className="eyebrow">NOUVELLE ENTRÉE · ARCHIVES</p><h2 id="add-title">{editingId ? 'Modifier un vinyle' : 'Ajouter un vinyle'}</h2><p>Renseigne l’album, son édition et ton exemplaire.</p></div>
             <div className="wizard-steps"><span className={addStep===1?'active':''}>01 <small>ALBUM</small></span><i/><span className={addStep===2?'active':''}>02 <small>PRESSAGE</small></span><i/><span className={addStep===3?'active':''}>03 <small>EXEMPLAIRE</small></span></div>
             {addStep===1 ? <>
+              <div className="pressing-intro barcode-quick-entry"><Barcode size={23}/><div><h3>Identifier le disque dès maintenant</h3><p>Scanne le code-barres ou saisis-le ici : la recherche peut préremplir l’album et son pressage.</p></div></div>
+              <div className="barcode-input-row barcode-quick-row"><input aria-label="Code-barres du vinyle" value={barcode} onChange={e=>setBarcode(e.target.value.replace(/\\D/g,''))} inputMode="numeric" placeholder="EAN / UPC" maxLength={14}/><button type="button" onClick={()=>{setScanMessage('');setScanOpen(true)}}><Camera size={17}/> Scanner</button></div>
+              <div className="barcode-lookup-actions barcode-quick-actions"><button type="button" className="secondary-button" onClick={()=>void searchBarcode()} disabled={musicBrainzLoading || !barcode.trim()}>{musicBrainzLoading?'Recherche…':'Rechercher cette édition'}</button><span>Catalogue MusicBrainz · gratuit</span></div>
+              {scanMessage && <p className="scan-message">{scanMessage}</p>}
+              {musicBrainzMessage && <p className="scan-message">{musicBrainzMessage}</p>}
+              {musicBrainzResults.length>0 && <div className="musicbrainz-results"><strong>ÉDITIONS TROUVÉES</strong>{musicBrainzResults.map(release=><button type="button" key={release.id} onClick={()=>applyMusicBrainzRelease(release)}><span><b>{release.title}</b><small>{[(release['artist-credit']||[]).map(item=>item.name||item.artist?.name).filter(Boolean).join(', '),release.date,release.country,release['label-info']?.[0]?.label?.name,release['label-info']?.[0]?.['catalog-number']].filter(Boolean).join(' · ') || 'Informations partielles'}</small></span><ArrowRight size={16}/></button>)}</div>}
               <div className="entry-choice">
-                <button className={entryMode==='barcode'?'selected':''} onClick={()=>setEntryMode('barcode')}><ScanLine/><strong>Identifier par code-barres</strong><small>Scanner ou saisir le code de l’édition</small></button>
+                <button className={entryMode==='barcode'?'selected':''} onClick={()=>setEntryMode('barcode')}><ScanLine/><strong>Identification par code-barres</strong><small>Les informations trouvées sont modifiables</small></button>
                 <button className={entryMode==='manual'?'selected':''} onClick={()=>setEntryMode('manual')}><PenIcon/><strong>Saisie manuelle</strong><small>Renseigner directement l’album</small></button>
               </div>
-              {entryMode==='barcode' && <p className="field-help entry-mode-help">Le code-barres sera saisi ou scanné à l’étape suivante, car il correspond au pressage et non à l’album.</p>}
               <div className="form-grid">
                 <div className="field full"><label htmlFor="album-title">TITRE DE L’ALBUM *</label><input id="album-title" value={albumTitle} onChange={e=>setAlbumTitle(e.target.value)} placeholder="Titre de l’album" required/></div>
                 <div className="field full"><label htmlFor="main-artist">ARTISTE PRINCIPAL *</label><input id="main-artist" value={artist} onChange={e=>setArtist(e.target.value)} placeholder="Nom de l’artiste ou du groupe" required/></div>
